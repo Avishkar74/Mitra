@@ -1,0 +1,145 @@
+/* Base styles */
+#root {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  height: 100vh;
+}
+
+body {
+  font-family: 'Inter', 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  margin: 0;
+  padding: 0;
+  color: #333;
+  background-color: #f8f9fa;
+}
+
+/* Layout styles */
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background-color: #1a1a2e;
+  color: white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.app-header .logo h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.app-nav ul {
+  display: flex;
+  list-style: none;
+  
+.app-nav a {
+  color: white;
+  text-decoration: none;
+  padding: 0.5rem;
+  transition: color 0.2s;
+}
+
+.app-nav a:hover {
+  color: #61dafb;
+}
+
+.user-profile .profile-button {
+  background: none;
+  border: 1px solid #61dafb;
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.user-profile .profile-button:hover {
+  background-color: rgba(97, 218, 251, 0.1);
+}
+
+.app-content {
+  flex: 1;
+  padding: 1rem 2rem;
+}
+
+.app-footer {
+  padding: 1rem 2rem;
+  background-color: #1a1a2e;
+  color: white;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+/* Companion Mode styles */
+.companion-mode {
+  margin-top: 2rem;
+}
+
+.companion-mode h1 {
+  margin-bottom: 2rem;
+  font-size: 2rem;
+  color: #1a1a2e;
+}
+
+.companion-layout {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 2rem;
+  height: calc(100vh - 250px);
+}
+
+.question-panel, .editor-panel, .ai-panel {
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+/* Question Browser styles */
+.question-browser {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.search-bar {
+  margin-bottom: 1rem;
+}
+
+.search-bar input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.difficulty-filters {
+  display: flex;
+  margin-bottom: 1rem;
+}
+
+.difficulty-filters button {
+  flex: 1;
+  padding: 0.5rem;
+  border: 1px solid #ddd;
+  background: white;
+  cursor: pointer;
+}
+
+.difficulty-filters button.active {
+  background-color: #1a1a2e;
+  color: white;
+}
+
+/* Add more styles as needed for the rest of the components */
