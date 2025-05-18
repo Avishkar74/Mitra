@@ -1,4 +1,4 @@
-import { CodingQuestion } from '../types/questions';
+import type { CodingQuestion } from '../types/questions';
 
 /**
  * Mock data for coding questions

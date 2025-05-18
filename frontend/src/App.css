@@ -42,6 +42,7 @@ body {
   display: flex;
   list-style: none;
   
+}
 .app-nav a {
   color: white;
   text-decoration: none;

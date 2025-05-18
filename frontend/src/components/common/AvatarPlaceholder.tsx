@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 interface AvatarPlaceholderProps {
   emotion: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused';
@@ -8,8 +8,9 @@ interface AvatarPlaceholderProps {
 /**
  * AvatarPlaceholder - Temporary component until we integrate Rive animations
  * Shows a placeholder based on emotion and speaking states
+ * Wrapped in React.memo to prevent unnecessary re-renders
  */
-const AvatarPlaceholder: React.FC<AvatarPlaceholderProps> = ({ emotion, isSpeaking }) => {
+const AvatarPlaceholder: React.FC<AvatarPlaceholderProps> = React.memo(({ emotion, isSpeaking }) => {
   // Map emotions to emoji representations
   const emotionEmojis = {
     neutral: '😐',
@@ -21,8 +22,8 @@ const AvatarPlaceholder: React.FC<AvatarPlaceholderProps> = ({ emotion, isSpeaki
 
   // Add speaking indicator to emoji if speaking
   const displayEmoji = isSpeaking ? `${emotionEmojis[emotion]}💬` : emotionEmojis[emotion];
-  
-  return (
+    // Memoize the avatar display to prevent unnecessary re-renders
+  const avatarContent = useMemo(() => (
     <div className="avatar-placeholder flex flex-col items-center justify-center">
       <div className="emoji text-7xl mb-2">{displayEmoji}</div>
       <div className="status-text text-sm font-medium">
@@ -37,7 +38,14 @@ const AvatarPlaceholder: React.FC<AvatarPlaceholderProps> = ({ emotion, isSpeaki
         </div>
       )}
     </div>
-  );
-};
+  ), [emotion, isSpeaking, displayEmoji]);
+  
+  return avatarContent;
+}, (prevProps, nextProps) => {
+  // Custom comparison function to prevent unnecessary re-renders
+  // Only re-render if emotion or speaking state has changed
+  return prevProps.emotion === nextProps.emotion && 
+         prevProps.isSpeaking === nextProps.isSpeaking;
+});
 
 export default AvatarPlaceholder;

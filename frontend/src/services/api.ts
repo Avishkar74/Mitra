@@ -3,7 +3,7 @@
  * Currently uses mock data, will be updated to use actual API calls later
  */
 
-import { CodingQuestion, AIFeedback } from '../types/questions';
+import type { CodingQuestion, AIFeedback } from '../types/questions';
 import { mockQuestions, getQuestionsByDifficulty } from '../constants/mockData';
 
 // Mock delay to simulate API calls
