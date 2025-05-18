@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { CodingQuestion } from '../../types/questions';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import type { CodingQuestion } from '../../types/questions';
 import { getQuestionsByDifficulty } from '../../constants/mockData';
 
 interface QuestionBrowserProps {
@@ -15,46 +15,93 @@ const QuestionBrowser: React.FC<QuestionBrowserProps> = ({ onQuestionSelect }) =
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [questions, setQuestions] = useState<CodingQuestion[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<number | null>(null);
   
   // Load questions on component mount or when difficulty changes
   useEffect(() => {
     setLoading(true);
+    setError(null);
     
     // Simulate API call with delay
     const timer = setTimeout(() => {
-      setQuestions(getQuestionsByDifficulty(difficulty));
-      setLoading(false);
+      try {
+        const questionsData = getQuestionsByDifficulty(difficulty);
+        setQuestions(questionsData);
+      } catch (err) {
+        console.error('Error loading questions:', err);
+        setError('Failed to load questions. Please try again.');
+        // Provide fallback empty array if data loading fails
+        setQuestions([]);
+      } finally {
+        setLoading(false);
+      }
     }, 500);
     
     return () => clearTimeout(timer);
   }, [difficulty]);
   
-  // Filter questions based on search query
-  const filteredQuestions = questions.filter(q => 
-    q.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    q.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    q.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Filter questions based on search query using memoization
+  const filteredQuestions = useMemo(() => {
+    if (!searchQuery.trim()) return questions;
+    
+    const lowerCaseQuery = searchQuery.toLowerCase();
+    return questions.filter(q => 
+      q.title.toLowerCase().includes(lowerCaseQuery) ||
+      q.description.toLowerCase().includes(lowerCaseQuery) ||
+      q.category.toLowerCase().includes(lowerCaseQuery)
+    );
+  }, [questions, searchQuery]);
   
   // Handle question selection
-  const handleQuestionSelect = (question: CodingQuestion) => {
+  const handleQuestionSelect = useCallback((question: CodingQuestion) => {
     setSelectedQuestionId(question.id);
     if (onQuestionSelect) {
       onQuestionSelect(question);
     }
-  };
+  }, [onQuestionSelect]);
   
-  // Count questions by difficulty
-  const easyCount = getQuestionsByDifficulty('easy').length;
-  const mediumCount = getQuestionsByDifficulty('medium').length;
-  const hardCount = getQuestionsByDifficulty('hard').length;
+  // Handle reset filters
+  const resetFilters = useCallback(() => {
+    setSearchQuery(''); 
+    setDifficulty('all');
+    setError(null);
+  }, []);
+  
+  // Count questions by difficulty (memoized)
+  const questionCounts = useMemo(() => {
+    return {
+      easy: getQuestionsByDifficulty('easy').length,
+      medium: getQuestionsByDifficulty('medium').length,
+      hard: getQuestionsByDifficulty('hard').length,
+      total: getQuestionsByDifficulty('all').length
+    };
+  }, []);
   
   // CSS class mapping for difficulty badges
   const difficultyClasses: Record<string, string> = {
     easy: 'bg-green-100 text-green-800',
     medium: 'bg-yellow-100 text-yellow-800',
     hard: 'bg-red-100 text-red-800'
+  };
+
+  // Retry loading questions
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    
+    setTimeout(() => {
+      try {
+        const questionsData = getQuestionsByDifficulty(difficulty);
+        setQuestions(questionsData);
+        setLoading(false);
+      } catch (err) {
+        console.error('Error retrying load questions:', err);
+        setError('Failed to load questions. Please try again.');
+        setQuestions([]);
+        setLoading(false);
+      }
+    }, 500);
   };
 
   return (
@@ -76,32 +123,49 @@ const QuestionBrowser: React.FC<QuestionBrowserProps> = ({ onQuestionSelect }) =
           className={`px-3 py-1 rounded-md ${difficulty === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-100'}`}
           onClick={() => setDifficulty('all')}
         >
-          All
+          All ({questionCounts.total})
         </button>
         <button 
           className={`px-3 py-1 rounded-md ${difficulty === 'easy' ? 'bg-green-600 text-white' : 'bg-green-100'}`}
           onClick={() => setDifficulty('easy')}
         >
-          Easy ({easyCount})
+          Easy ({questionCounts.easy})
         </button>
         <button 
           className={`px-3 py-1 rounded-md ${difficulty === 'medium' ? 'bg-yellow-600 text-white' : 'bg-yellow-100'}`}
           onClick={() => setDifficulty('medium')}
         >
-          Medium ({mediumCount})
+          Medium ({questionCounts.medium})
         </button>
         <button 
           className={`px-3 py-1 rounded-md ${difficulty === 'hard' ? 'bg-red-600 text-white' : 'bg-red-100'}`}
           onClick={() => setDifficulty('hard')}
         >
-          Hard ({hardCount})
+          Hard ({questionCounts.hard})
         </button>
       </div>
       
       <div className="question-list flex flex-col gap-2">
         {loading ? (
-          <div className="loading-indicator p-4 text-center">
+          <div className="loading-indicator p-6 text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500 mb-2"></div>
             <p>Loading questions...</p>
+          </div>
+        ) : error ? (
+          <div className="error-container p-4 bg-red-50 border border-red-200 rounded-lg text-center">
+            <p className="text-red-600 mb-3">{error}</p>
+            <button 
+              className="px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 mr-2"
+              onClick={handleRetry}
+            >
+              Retry
+            </button>
+            <button 
+              className="px-3 py-1 bg-gray-400 text-white rounded-md hover:bg-gray-500"
+              onClick={resetFilters}
+            >
+              Reset Filters
+            </button>
           </div>
         ) : filteredQuestions.length > 0 ? (
           filteredQuestions.map(question => (
@@ -129,7 +193,7 @@ const QuestionBrowser: React.FC<QuestionBrowserProps> = ({ onQuestionSelect }) =
         ) : (
           <div className="no-results p-4 text-center bg-gray-50 rounded-lg">
             <p>No matching questions found.</p>
-            <button className="text-blue-600 mt-2" onClick={() => { setSearchQuery(''); setDifficulty('all'); }}>
+            <button className="text-blue-600 mt-2" onClick={resetFilters}>
               Reset filters
             </button>
           </div>

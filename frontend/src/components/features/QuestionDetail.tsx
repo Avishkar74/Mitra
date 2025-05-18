@@ -1,5 +1,5 @@
 import React from 'react';
-import { CodingQuestion } from '../../types/questions';
+import type { CodingQuestion } from '../../types/questions';
 
 interface QuestionDetailProps {
   question: CodingQuestion | null;

@@ -1,0 +1,809 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import AvatarPlaceholder from '../common/AvatarPlaceholder';
+import type { CodingQuestion } from '../../types/questions';
+// Note: We'll replace this with actual Rive animations in a future phase
+// import { useRive } from 'rive-react';
+import AvatarDisplay from './AvatarDisplay';
+import AIFeedback from './AIFeedback';
+
+/**
+ * Props for the AIAvatar component
+ * @property selectedQuestion - The currently selected coding question
+ * @property currentCode - The current code in the editor
+ * @property currentLanguage - The programming language of the current code
+ */
+interface AIAvatarProps {
+  selectedQuestion?: CodingQuestion;
+  currentCode?: string;
+  currentLanguage?: string;
+}
+
+/**
+ * An AI Avatar component that displays different emotions based on user interaction
+ * and shows feedback messages to the user.
+ */
+const AIAvatar: React.FC<AIAvatarProps> = ({
+  selectedQuestion,
+  currentCode,
+  currentLanguage,
+}) => {
+  // State for avatar's emotion and speech
+  const [emotion, setEmotion] = useState<'neutral' | 'happy' | 'thinking' | 'confused'>('neutral');
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [feedback, setFeedback] = useState<string[]>([]);
+  
+  // Memoize the feedback messages to prevent unnecessary re-renders
+  const memoizedFeedback = useMemo(() => feedback, [feedback]);
+
+  // Function to update the avatar's emotion based on various factors
+  const updateEmotion = useCallback(() => {
+    if (!selectedQuestion) {
+      setEmotion('neutral');
+      return;
+    }
+    
+    // Set emotion based on different conditions
+    if (currentCode && currentCode.length > 100) {
+      setEmotion('thinking');
+    } else if (selectedQuestion.difficulty === 'hard') {
+      setEmotion('confused');
+    } else {
+      setEmotion('happy');
+    }
+  }, [selectedQuestion, currentCode]);
+
+  // Function to toggle speech animation
+  const toggleSpeaking = useCallback(() => {
+    setIsSpeaking(prev => !prev);
+  }, []);
+
+  // Add feedback message
+  const addFeedback = useCallback((message: string) => {
+    setFeedback(prev => [...prev, message]);
+  }, []);
+
+  // Clear feedback
+  const clearFeedback = useCallback(() => {
+    setFeedback([]);
+  }, []);
+  
+  // Update emotion when dependencies change
+  useEffect(() => {
+    updateEmotion();
+  }, [updateEmotion, selectedQuestion, currentCode]);
+
+  // Demo effect to simulate speech patterns
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
+    
+    if (selectedQuestion) {
+      // Simulate thinking and giving feedback
+      interval = setInterval(() => {
+        toggleSpeaking();
+        
+        if (Math.random() > 0.7) {
+          const messages = [
+            "That approach looks good!",
+            "Consider optimizing this loop.",
+            "Remember to handle edge cases.",
+            "This algorithm has O(n²) complexity.",
+            "You might want to add error handling here."
+          ];
+          
+          addFeedback(messages[Math.floor(Math.random() * messages.length)]);
+        }
+      }, 3000);
+    }
+    
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [selectedQuestion, toggleSpeaking, addFeedback]);
+
+  // Memoized avatar display component to prevent unnecessary re-renders
+  const memoizedAvatarDisplay = useMemo(() => (
+    <AvatarDisplay 
+      emotion={emotion}
+      isSpeaking={isSpeaking}
+      selectedQuestion={selectedQuestion}
+      currentCode={currentCode}
+      currentLanguage={currentLanguage}
+    />
+  ), [emotion, isSpeaking, selectedQuestion, currentCode, currentLanguage]);
+
+  return (
+    <div className="ai-avatar bg-white shadow-lg rounded-xl p-4 h-full flex flex-col">
+      <h2 className="text-xl font-bold mb-2 text-gray-800">Mitra AI Companion</h2>
+      
+      {memoizedAvatarDisplay}
+      
+      <AIFeedback 
+        messages={memoizedFeedback}
+        onClear={clearFeedback}
+      />
+    </div>
+  );
+};
+        
+        {selectedQuestion && (
+          <div className="absolute top-2 left-2 bg-blue-50 px-2 py-1 rounded-md text-xs text-blue-800">
+            Helping with: {selectedQuestion.title}
+          </div>
+        )}
+        
+        {currentCode && currentCode.length > 0 && (
+          <div className="absolute bottom-2 right-2 bg-green-50 px-2 py-1 rounded-md text-xs text-green-800">
+            Analyzing {currentLanguage} code
+          </div>
+        )}
+      </div>t code
+ */
+interface AIAvatarProps {
+  selectedQuestion?: CodingQuestion | null;
+  currentCode?: string;
+  currentLanguage?: 'javascript' | 'python' | 'cpp' | 'java';
+}
+
+/**
+ * Represents a feedback message from the AI or user
+ * @property type - The type of message ('ai' or 'user')
+ * @property message - The content of the message
+ * @property timestamp - When the message was created
+ * @property id - Optional unique identifier for the message
+ */
+interface FeedbackMessage {
+  type: 'ai' | 'user';
+  message: string;
+  timestamp: number;
+  id?: string;
+}
+
+/**
+ * AIAvatar - Component for displaying and animating the AI avatar
+ * Handles emotions, lip sync, and voice interactions
+ */
+const AIAvatar: React.FC<AIAvatarProps> = ({ 
+  selectedQuestion, 
+  currentCode, 
+  currentLanguage = 'javascript'
+}) => {
+  // Avatar state (emotion, speaking status)
+  const [emotion, setEmotion] = useState<'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused'>('neutral');
+  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [feedback, setFeedback] = useState<FeedbackMessage[]>(
+    [
+      { type: 'ai', message: 'I\'m your AI coding companion. How can I help you today?', timestamp: Date.now() }
+    ]
+  );
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [isThinking, setIsThinking] = useState<boolean>(false);
+  const [questionAsked, setQuestionAsked] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState<number>(0);
+  const MAX_RETRIES = 3;
+    /**
+   * Simulates the avatar speaking with proper animations and message display
+   * @param message - The message to be spoken by the avatar
+   * @param options - Optional configuration for the speech (speed, emotion)
+   */
+  const simulateSpeaking = useCallback((message: string, options?: { 
+    speed?: 'slow' | 'normal' | 'fast',
+    emotion?: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused'
+  }) => {
+    try {
+      // Input validation
+      if (!message) {
+        console.warn("Empty message passed to simulateSpeaking");
+        return;
+      }
+      
+      // Set speaking state and clear any previous errors
+      setIsSpeaking(true);
+      setError(null);
+      
+      // Set emotion if specified
+      if (options?.emotion) {
+        setEmotion(options.emotion);
+      }
+      
+      // Create a unique ID for this message for tracking
+      const messageId = `ai-msg-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      
+      // Add message to feedback after a slight delay for natural conversation flow
+      const feedbackTimer = setTimeout(() => {
+        try {
+          setFeedback(prev => [...prev, { 
+            type: 'ai', 
+            message, 
+            timestamp: Date.now(),
+            id: messageId
+          }]);
+        } catch (err) {
+          console.error("Error adding feedback message:", err);
+          setError("Failed to display AI response. Please try refreshing the page.");
+        }
+      }, 500);
+      
+      // Calculate speaking duration based on message length and optional speed setting
+      const speedFactor = options?.speed === 'slow' ? 70 : 
+                         options?.speed === 'fast' ? 30 : 50; // Default is 'normal' (50ms)
+                         
+      // Ensure minimum and maximum duration for natural feel
+      const speakingDuration = Math.max(1000, Math.min(10000, message.length * speedFactor));
+      
+      // Stop speaking after the calculated duration
+      const speakingTimer = setTimeout(() => {
+        setIsSpeaking(false);
+      }, speakingDuration);
+      
+      // In a future implementation, this would also handle:
+      // - Lip syncing animation based on phonemes
+      // - Facial expressions matching the emotion
+      // - Natural pauses and speech rhythm
+      
+      // Return cleanup function for timers if component unmounts
+      return () => {
+        clearTimeout(feedbackTimer);
+        clearTimeout(speakingTimer);
+      };
+    } catch (err) {
+      // Comprehensive error handling
+      console.error("Error in simulateSpeaking function:", err);
+      setIsSpeaking(false);
+      
+      // Attempt recovery with a simpler message if possible
+      try {
+        setError("Failed to generate AI response. Please try again.");
+        setEmotion('confused');
+        
+        // Add a simplified error message to feedback
+        setFeedback(prev => [...prev, { 
+          type: 'ai', 
+          message: "I encountered an issue while processing. Let's try again.", 
+          timestamp: Date.now() 
+        }]);
+      } catch (recoveryErr) {
+        // Last resort if even error handling fails
+        console.error("Critical error in speech simulation recovery:", recoveryErr);
+      }
+    }
+  }, []);
+  
+  // Update feedback when selected question changes
+  useEffect(() => {
+    try {
+      if (selectedQuestion) {
+        simulateSpeaking(`You've selected "${selectedQuestion.title}". This is a ${selectedQuestion.difficulty} problem about ${selectedQuestion.category}. Let me know if you need help understanding the problem or solving it!`);
+        setEmotion('positive');
+        setError(null);
+      }
+    } catch (err) {
+      console.error('Error updating feedback on question change:', err);
+      setError('Failed to process the selected question. Please try again.');
+      setEmotion('confused');
+    }
+  }, [selectedQuestion, simulateSpeaking]);
+  
+  // Watch for significant code changes and provide proactive feedback
+  useEffect(() => {
+    // Only run this if we have a selected question and some code
+    if (selectedQuestion && currentCode && currentCode.length > 100) {
+      // Don't interrupt the user too frequently
+      const timer = setTimeout(() => {
+        // Check if there's any substantial code (avoid triggering on just comments/whitespace)
+        if (!isThinking && !isSpeaking) {
+          // Simple heuristics to detect if code looks complete
+          const hasMainLogic = 
+            (currentLanguage === 'javascript' && currentCode.includes('return')) ||
+            (currentLanguage === 'python' && currentCode.includes('return')) ||
+            (currentLanguage === 'java' && currentCode.includes('return')) ||
+            (currentLanguage === 'cpp' && currentCode.includes('return'));
+            
+          const hasDataStructures =
+            currentCode.includes('Map') || 
+            currentCode.includes('Set') || 
+            currentCode.includes('[]') ||
+            currentCode.includes('{}') ||
+            currentCode.includes('dict') ||
+            currentCode.includes('list');
+            
+          if (hasMainLogic && hasDataStructures) {
+            setEmotion('positive');
+            simulateSpeaking("Your solution is taking shape nicely! Remember to test it with edge cases.");
+          }
+        }
+      }, 10000); // 10 seconds delay
+      
+      return () => clearTimeout(timer);
+    }
+  }, [currentCode, currentLanguage, selectedQuestion, isThinking, isSpeaking, simulateSpeaking]);
+    /**
+   * Effect to handle retry logic when errors occur
+   * Automatically retries operations based on the error severity
+   */
+  useEffect(() => {
+    if (error && retryCount < MAX_RETRIES) {
+      // Log the error for debugging purposes
+      console.info(`AIAvatar error (attempt ${retryCount + 1}/${MAX_RETRIES}):`, error);
+      
+      // Different retry timing based on retry count (exponential backoff)
+      const retryDelay = Math.min(3000 * Math.pow(1.5, retryCount), 10000);
+      
+      const timer = setTimeout(() => {
+        // Auto-retry for certain operations
+        setRetryCount(prev => prev + 1);
+        setError(null);
+        
+        // Add recovery message to feedback
+        setFeedback(prev => [
+          ...prev, 
+          { 
+            type: 'ai', 
+            message: `I'm recovering from a temporary issue. Let's continue.`, 
+            timestamp: Date.now() 
+          }
+        ]);
+      }, retryDelay);
+      
+      return () => clearTimeout(timer);
+    } else if (error && retryCount >= MAX_RETRIES) {
+      // Log the failure after max retries
+      console.error("AIAvatar failed after maximum retry attempts:", error);
+    }
+  }, [error, retryCount, MAX_RETRIES]);
+  
+  /**
+   * Resets error state and attempts recovery
+   * Can be triggered manually by the user or automatically
+   */
+  const resetErrorState = useCallback(() => {
+    setError(null);
+    setRetryCount(0);
+    setEmotion('neutral');
+    
+    // Add recovery message to feedback
+    setFeedback(prev => [
+      ...prev, 
+      { 
+        type: 'ai', 
+        message: 'I've reset my state. How can I help you now?', 
+        timestamp: Date.now() 
+      }
+    ]);
+    
+    // Try to re-initialize connection with selected question
+    if (selectedQuestion) {
+      setTimeout(() => {
+        simulateSpeaking(`Let's continue with "${selectedQuestion.title}". What would you like to know?`);
+        setEmotion('positive');
+      }, 500);
+    }
+  }, [selectedQuestion, simulateSpeaking]);
+    /**
+   * Analyzes the current code and provides intelligent feedback
+   * Takes into account the code content, language, and selected question
+   */
+  const analyzeCode = useCallback(() => {
+    try {
+      // Early validation of code
+      if (!currentCode || currentCode.trim() === '') {
+        simulateSpeaking("There's no code to analyze yet. Start coding and I'll help you!");
+        setEmotion('concerned');
+        return;
+      }
+      
+      // Set UI to thinking state
+      setIsThinking(true);
+      setEmotion('concerned');
+      setError(null);
+      
+      // Add user message to feedback with unique ID
+      const requestTimestamp = Date.now();
+      setFeedback(prev => [...prev, { 
+        type: 'user', 
+        message: 'Can you analyze my code and provide feedback?',
+        timestamp: requestTimestamp,
+        id: `request-${requestTimestamp}`
+      }]);
+      
+      // Simulate AI thinking - in a real implementation this would call an API
+      const analysisTimer = setTimeout(() => {
+        try {
+          // Analysis complete
+          setIsThinking(false);
+          
+          // Generate feedback based on code characteristics
+          let feedbackMessage = '';
+          let newEmotion: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused' = 'neutral';
+          
+          // Check if code is valid based on language
+          const isValidCode = (() => {
+            try {
+              if (currentLanguage === 'javascript') {
+                // Basic JS validation (not actual execution)
+                return currentCode.includes('function') || currentCode.includes('=>');
+              }
+              return true; // For other languages, we can't easily validate
+            } catch {
+              return false;
+            }
+          })();
+          
+          if (!isValidCode) {
+            feedbackMessage = `Your ${currentLanguage} code might have syntax errors. Make sure to define proper functions and check syntax.`;
+            newEmotion = 'concerned';
+          }
+          // Analysis logic based on code structure and patterns
+          else if (currentCode.length < 50) {
+            feedbackMessage = `Your ${currentLanguage} solution seems quite brief. Consider adding logic to handle edge cases.`;
+            newEmotion = 'concerned';
+          } 
+          else {
+            // Analyze code structure and patterns
+            const hasLoops = currentCode.includes('for') || currentCode.includes('while');
+            const hasConditionals = currentCode.includes('if') || currentCode.includes('?');
+            const hasHashMap = currentCode.includes('Map') || 
+                              currentCode.includes('map') || 
+                              (currentLanguage === 'javascript' && currentCode.includes('{}')) ||
+                              (currentLanguage === 'python' && currentCode.includes('dict'));
+            const hasRecursion = (func) => {
+              // Basic recursion detection (not perfect)
+              const functionName = currentCode.match(/function\s+([a-zA-Z0-9_]+)/)?.[1];
+              return functionName && currentCode.includes(`${functionName}(`);
+            };
+            
+            if (hasHashMap) {
+              feedbackMessage = `Good use of a hash map in your ${currentLanguage} solution! This gives you optimal lookup time.`;
+              newEmotion = 'positive';
+            } 
+            else if (hasLoops && hasConditionals) {
+              feedbackMessage = `Your ${currentLanguage} solution uses loops and conditionals which is a good approach.`;
+              newEmotion = 'positive';
+            }
+            else {
+              feedbackMessage = `I see you're working on a ${currentLanguage} solution. Consider your algorithm's time and space complexity.`;
+              newEmotion = 'neutral';
+            }
+          }
+          
+          // Add question-specific feedback if a question is selected
+          if (selectedQuestion) {
+            // Analysis based on question type and expected solution patterns
+            const questionTitle = selectedQuestion.title;
+            const questionCategory = selectedQuestion.category;
+            
+            // Custom feedback based on question type
+            switch(questionCategory) {
+              case 'arrays':
+                if (currentCode.includes('sort(')) {
+                  feedbackMessage += ` For array problems like "${questionTitle}", sorting can be useful but consider the time complexity impact.`;
+                }
+                break;
+              case 'strings':
+                if (!currentCode.includes('charAt(') && !currentCode.includes('[i]') && !currentCode.includes('substring')) {
+                  feedbackMessage += ` For string problems like "${questionTitle}", make sure you're properly accessing and manipulating characters.`;
+                }
+                break;
+              default:
+                feedbackMessage += ` For "${questionTitle}", remember to focus on the ${questionCategory} aspects of the problem.`;
+            }
+            
+            // Look for problem-specific patterns in well-known problems
+            if (questionTitle === "Two Sum" && hasHashMap) {
+              feedbackMessage += ` Your approach for "${questionTitle}" using a hash structure is excellent! This gives you O(n) time complexity.`;
+              newEmotion = 'positive';
+            }
+          }
+          
+          simulateSpeaking(feedbackMessage);
+          setEmotion(newEmotion);
+          setRetryCount(0); // Reset retry count on success
+        } catch (error) {
+          console.error("Error during code analysis:", error);
+          setError("Failed to complete code analysis. Please try again.");
+          setEmotion('confused');
+        }
+      }, 2000);
+      
+      // Clean up timer if component unmounts during analysis
+      return () => clearTimeout(analysisTimer);
+    } catch (err) {
+      // Handle errors during analysis initiation
+      console.error("Error initiating code analysis:", err);
+      setIsThinking(false);
+      setError("Failed to start code analysis. Please try again.");
+      setEmotion('confused');
+    }
+  }, [currentCode, currentLanguage, selectedQuestion, simulateSpeaking]);
+  
+  // Handle voice recording
+  const toggleRecording = useCallback(() => {
+    if (isRecording) {
+      // Stop recording
+      setIsRecording(false);
+      
+      // Simulate processing the voice input
+      setTimeout(() => {
+        try {
+          // Add user message to feedback
+          const userQuestion = questionAsked || 'How do I solve this problem?';
+          setFeedback(prev => [...prev, { 
+            type: 'user', 
+            message: userQuestion,
+            timestamp: Date.now()
+          }]);
+          
+          // Simulate AI response after processing
+          setTimeout(() => {
+            try {
+              let response = 'First, try to understand the problem statement carefully. Look for key constraints and edge cases.';
+              
+              if (selectedQuestion) {
+                response += ` For this ${selectedQuestion.category} problem, consider using a hash map to improve efficiency.`;
+              }
+              
+              if (currentCode && currentCode.length > 0) {
+                response += " I can see you've started coding. Keep going and let me know if you need specific help.";
+              }
+              
+              simulateSpeaking(response);
+              setEmotion('positive');
+              setQuestionAsked('');
+              setError(null);
+            } catch (err) {
+              console.error("Error in voice response:", err);
+              setError("Failed to process voice input. Please try using text instead.");
+              setEmotion('confused');
+            }
+          }, 1000);
+        } catch (err) {
+          console.error("Error processing voice recording:", err);
+          setError("Voice recording failed. Please try text input.");
+          setEmotion('confused');
+        }
+      }, 500);
+    } else {
+      // Start recording
+      setIsRecording(true);
+      setQuestionAsked('');
+      setError(null);
+    }
+  }, [isRecording, questionAsked, selectedQuestion, currentCode, simulateSpeaking]);
+  
+  // Handle text question input
+  const handleQuestionChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setQuestionAsked(e.target.value);
+  }, []);
+  
+  // Handle submitting a text question
+  const handleSubmitQuestion = useCallback((e: React.FormEvent) => {
+    e.preventDefault();
+    
+    try {
+      if (!questionAsked.trim()) return;
+      
+      // Add user message to feedback
+      setFeedback(prev => [...prev, { 
+        type: 'user', 
+        message: questionAsked,
+        timestamp: Date.now() 
+      }]);
+      setIsThinking(true);
+      setError(null);
+      
+      // Simulate AI thinking and response
+      setTimeout(() => {
+        try {
+          setIsThinking(false);
+          let response = `Regarding your question: "${questionAsked}"... `;
+          
+          // Generate response based on question content and context
+          const lowerCaseQuestion = questionAsked.toLowerCase();
+          
+          if (lowerCaseQuestion.includes('how') && lowerCaseQuestion.includes('solve')) {
+            response += 'Break down the problem into smaller steps. First, understand what the input and output should be. Then, think about an algorithm that can transform the input to the output.';
+          } else if (lowerCaseQuestion.includes('time') && lowerCaseQuestion.includes('complexity')) {
+            response += 'Time complexity depends on your algorithm. A brute force approach is often O(n²), while using a hash map can bring it down to O(n).';
+          } else if (lowerCaseQuestion.includes('error') || lowerCaseQuestion.includes('bug')) {
+            if (currentCode) {
+              // Look for potential issues in the code
+              if (currentLanguage === 'javascript' || currentLanguage === 'typescript') {
+                if (!currentCode.includes('return') && !currentCode.includes('=>')) {
+                  response += 'Your function may be missing a return statement. Make sure you\'re returning the result.';
+                } else if (currentCode.includes('undefined') || currentCode.includes('null')) {
+                  response += 'Check for null or undefined values that might cause errors. Consider adding null checks.';
+                } else {
+                  response += 'Review your algorithm logic and check for edge cases like empty arrays or extreme values.';
+                }
+              } else {
+                response += 'Check your syntax and algorithm logic. Make sure you\'re handling edge cases properly.';
+              }
+            } else {
+              response += 'Without seeing your code, I suggest checking for common issues like off-by-one errors, edge cases, or incorrect data handling.';
+            }
+          } else {
+            response += 'Try to approach the problem step by step. Identify the key elements and constraints, then build your solution.';
+          }
+          
+          // Add context based on selected question or current code
+          if (selectedQuestion) {
+            response += ` For "${selectedQuestion.title}", focus on understanding the ${selectedQuestion.category} concepts involved.`;
+          }
+          
+          if (currentCode && currentCode.length > 0) {
+            // Add specific advice based on the current code
+            if (currentCode.length < 50) {
+              response += " Looking at your current code, it seems you're just getting started. Let me know if you need help with the initial approach.";
+            } else if (currentLanguage === 'javascript' && !currentCode.includes('function ')) {
+              response += " Your JavaScript code might be missing a function declaration. Make sure to define your solution as a function.";
+            }
+          }
+          
+          simulateSpeaking(response);
+          setEmotion('positive');
+          setQuestionAsked('');
+          setRetryCount(0); // Reset retry count on success
+        } catch (err) {
+          console.error("Error generating response:", err);
+          setError("Failed to generate a response. Please try again.");
+          setEmotion('confused');
+        }
+      }, 1500);
+    } catch (err) {
+      console.error("Error handling question submission:", err);
+      setIsThinking(false);
+      setError("Failed to process your question. Please try again.");
+      setEmotion('confused');
+    }
+  }, [questionAsked, currentCode, currentLanguage, selectedQuestion, simulateSpeaking]);
+
+  return (
+    <div className="ai-avatar-container bg-white rounded-lg shadow p-4 flex flex-col h-full">
+      <h2 className="text-xl font-bold mb-4">AI Companion</h2>
+      
+      {/* Using memoized AvatarDisplay component */}
+      {useMemo(() => (
+        <AvatarDisplay 
+          emotion={emotion}
+          isSpeaking={isSpeaking}
+          selectedQuestion={selectedQuestion}
+          currentCode={currentCode}
+          currentLanguage={currentLanguage}
+        />
+      ), [emotion, isSpeaking, selectedQuestion, currentCode, currentLanguage])}
+      
+      <div className="feedback-area flex-1 overflow-auto border rounded-lg p-3">
+        <h3 className="text-lg font-semibold mb-2">AI Feedback</h3>
+        
+        {error ? (
+          <div className="error-message bg-red-50 border border-red-200 rounded-lg p-3 mb-3">
+            <div className="flex items-start">
+              <div className="text-red-600 mr-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+              </div>
+              <div>
+                <h4 className="text-red-800 font-medium mb-1">AI Assistant Error</h4>
+                <p className="text-red-700 mb-2 text-sm">{error}</p>
+                <div className="flex gap-2 mt-2">
+                  <button 
+                    onClick={resetErrorState}
+                    className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 transition-colors"
+                  >
+                    Reset & Try Again
+                  </button>
+                  <button
+                    onClick={() => {
+                      setError(null);
+                      simulateSpeaking("Let me try something different. How else can I help you?");
+                      setEmotion('neutral');
+                    }}
+                    className="px-3 py-1 bg-gray-200 text-gray-800 text-sm rounded hover:bg-gray-300 transition-colors"
+                  >
+                    Continue
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Using memoized AIFeedback component */
+          useMemo(() => (
+            <AIFeedback 
+              feedback={feedback}
+              isThinking={isThinking} 
+            />
+          ), [feedback, isThinking])
+        )}
+      </div>
+      
+      <div className="avatar-controls mt-4">
+        <div className="code-analysis mb-3">
+          <button 
+            className="analyze-button w-full py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 flex items-center justify-center transition"
+            onClick={analyzeCode}
+            disabled={isThinking || !currentCode}
+          >
+            {isThinking ? (
+              <>
+                <span className="inline-block animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white mr-2"></span>
+                Analyzing...
+              </>
+            ) : (
+              <>Analyze Code</>
+            )}
+          </button>
+        </div>
+        
+        <div className="question-input mb-3">
+          <form onSubmit={handleSubmitQuestion} className="flex gap-2">
+            <input
+              type="text"
+              placeholder="Ask a question..."
+              className="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={questionAsked}
+              onChange={handleQuestionChange}
+              disabled={isRecording || isThinking}
+            />
+            <button
+              type="submit"
+              className="px-3 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition"
+              disabled={!questionAsked.trim() || isRecording || isThinking}
+            >
+              Ask
+            </button>
+          </form>
+        </div>
+        
+        <div className="emotion-debug flex flex-wrap gap-2 mb-3">
+          <button 
+            className={`px-2 py-1 text-xs rounded ${emotion === 'neutral' ? 'bg-blue-500 text-white' : 'bg-gray-200'}`}
+            onClick={() => setEmotion('neutral')}
+          >
+            Neutral
+          </button>
+          <button 
+            className={`px-2 py-1 text-xs rounded ${emotion === 'positive' ? 'bg-green-500 text-white' : 'bg-gray-200'}`}
+            onClick={() => setEmotion('positive')}
+          >
+            Positive
+          </button>
+          <button 
+            className={`px-2 py-1 text-xs rounded ${emotion === 'concerned' ? 'bg-yellow-500 text-white' : 'bg-gray-200'}`}
+            onClick={() => setEmotion('concerned')}
+          >
+            Concerned
+          </button>
+          <button 
+            className={`px-2 py-1 text-xs rounded ${emotion === 'surprised' ? 'bg-purple-500 text-white' : 'bg-gray-200'}`}
+            onClick={() => setEmotion('surprised')}
+          >
+            Surprised
+          </button>
+          <button 
+            className={`px-2 py-1 text-xs rounded ${emotion === 'confused' ? 'bg-red-500 text-white' : 'bg-gray-200'}`}
+            onClick={() => setEmotion('confused')}
+          >
+            Confused
+          </button>
+        </div>
+        
+        <div className="voice-controls">
+          <button 
+            className={`record-button w-full py-2 rounded-lg flex items-center justify-center gap-2 ${isRecording ? 'bg-red-500 text-white' : 'bg-blue-500 text-white'}`} 
+            onClick={toggleRecording}
+            disabled={isThinking}
+          >
+            <span>{isRecording ? '⏹️' : '🎤'}</span>
+            {isRecording ? 'Stop Recording' : 'Voice Assistant'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AIAvatar;
