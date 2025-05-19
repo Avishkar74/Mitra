@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TestValidationResult, TestCaseResult } from '../../types/questions';
+import type { TestValidationResult, TestCaseResult } from '../../types/questions';
 import { AIService } from '../../services/api';
 
 interface TestCaseValidatorProps {
