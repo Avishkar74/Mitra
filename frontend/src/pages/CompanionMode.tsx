@@ -15,7 +15,8 @@ import type { CodingQuestion, AIFeedback, TestValidationResult } from '../types/
  * Displays the question selection, code editor and AI avatar
  */
 const CompanionMode: React.FC = () => {
-  // State for the selected question, code, view mode, and code editing  const [selectedQuestion, setSelectedQuestion] = useState<CodingQuestion | null>(null);
+  // State for the selected question, code, view mode, and code editing
+  const [selectedQuestion, setSelectedQuestion] = useState<CodingQuestion | null>(null);
   const [viewMode, setViewMode] = useState<'browse' | 'detail'>('browse');
   const [currentCode, setCurrentCode] = useState<string>('// Write your code here');
   const [currentLanguage, setCurrentLanguage] = useState<'javascript' | 'python' | 'cpp' | 'java'>('javascript');
@@ -23,7 +24,8 @@ const CompanionMode: React.FC = () => {
   const [showTestValidation, setShowTestValidation] = useState<boolean>(false);
   const [aiFeedback, setAiFeedback] = useState<AIFeedback | null>(null);
   const [testResults, setTestResults] = useState<TestValidationResult | null>(null);
-    // Handle question selection - memoized to prevent unnecessary re-renders
+
+  // Handle question selection - memoized to prevent unnecessary re-renders
   const handleSelectQuestion = useCallback((question: CodingQuestion) => {
     setSelectedQuestion(question);
     setViewMode('detail');
@@ -54,14 +56,16 @@ const CompanionMode: React.FC = () => {
       setShowTestValidation(false);
     }
   }, [showAnalysis, showTestValidation]);
-  
-  // Handle code submission for AI analysis
+    // Handle code submission for AI analysis
   const handleCodeSubmission = useCallback(() => {
-    if (selectedQuestion) {
+    if (selectedQuestion && currentCode) {
       setShowAnalysis(true);
       setShowTestValidation(true);
+      // Update AI feedback and reset test results when submitting new code
+      setAiFeedback(null);
+      setTestResults(null);
     }
-  }, [selectedQuestion]);
+  }, [selectedQuestion, currentCode]);
   
   // Handle AI analysis completion
   const handleAnalysisComplete = useCallback((feedback: AIFeedback) => {
@@ -91,13 +95,21 @@ const CompanionMode: React.FC = () => {
       </button>
     </div>
   ), []);
-
   return (
     <div className="companion-mode py-6">
       <div className="container mx-auto px-4">
         <div className="companion-header mb-6">
           <h1 className="text-2xl font-bold text-gray-800">Companion Mode</h1>
           <p className="text-gray-600">Solve coding problems with AI assistance</p>
+          {selectedQuestion && (
+            <button
+              onClick={handleCodeSubmission}
+              className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors"
+              disabled={!currentCode}
+            >
+              {showAnalysis ? 'Analyzing Code...' : 'Analyze Code'}
+            </button>
+          )}
         </div>
         
         <div className="companion-layout grid grid-cols-1 md:grid-cols-12 gap-6">
@@ -133,26 +145,48 @@ const CompanionMode: React.FC = () => {
                   />
                   
                   {selectedQuestion && showAnalysis && (
-                    <CodeAnalyzer 
-                      code={currentCode}
-                      language={currentLanguage}
-                      questionId={selectedQuestion.id}
-                      onAnalysisComplete={handleAnalysisComplete}
-                    />
+                    <div className="mt-4">
+                      <CodeAnalyzer 
+                        code={currentCode}
+                        language={currentLanguage}
+                        questionId={selectedQuestion.id}
+                        onAnalysisComplete={handleAnalysisComplete}
+                      />
+                      
+                      {aiFeedback && (
+                        <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                          <h3 className="font-semibold text-blue-800">AI Analysis</h3>
+                          <div className="mt-2 text-blue-700">{aiFeedback.message}</div>
+                        </div>
+                      )}
+                    </div>
                   )}
                   
                   {selectedQuestion && showTestValidation && (
-                    <TestCaseValidator
-                      code={currentCode}
-                      language={currentLanguage}
-                      questionId={selectedQuestion.id}
-                      onValidationComplete={handleValidationComplete}
-                    />
+                    <div className="mt-4">
+                      <TestCaseValidator
+                        code={currentCode}
+                        language={currentLanguage}
+                        questionId={selectedQuestion.id}
+                        onValidationComplete={handleValidationComplete}
+                      />
+                      
+                      {testResults && (
+                        <div className={`mt-4 p-4 rounded-lg ${testResults.passed ? 'bg-green-50' : 'bg-red-50'}`}>
+                          <h3 className={`font-semibold ${testResults.passed ? 'text-green-800' : 'text-red-800'}`}>
+                            Test Results
+                          </h3>
+                          <div className={`mt-2 ${testResults.passed ? 'text-green-700' : 'text-red-700'}`}>
+                            {testResults.message}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </>
               ), [selectedQuestion, handleCodeChange, handleLanguageChange, showAnalysis, 
                   showTestValidation, currentCode, currentLanguage, handleAnalysisComplete, 
-                  handleValidationComplete])}
+                  handleValidationComplete, aiFeedback, testResults])}
             </ErrorBoundary>
           </div>
           

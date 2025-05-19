@@ -1,5 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import  type { OnMount, OnChange } from '@monaco-editor/react';
 import Editor from '@monaco-editor/react';
+import type { editor } from 'monaco-editor';
 import type { CodingQuestion } from '../../types/questions';
 
 interface CodeEditorProps {
@@ -19,10 +21,10 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 }) => {
   const [language, setLanguage] = useState<'javascript' | 'python' | 'cpp' | 'java'>('javascript');
   const [code, setCode] = useState<string>('// Write your code here');
-  const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const editorRef = useRef<any>(null);
-  
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+
   // Languages supported in the editor with their Monaco identifiers
   const supportedLanguages = [
     { id: 'javascript' as const, name: 'JavaScript', monacoId: 'javascript' },
@@ -38,194 +40,137 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     cpp: '// C++ solution\n#include <iostream>\n\nint solve(int input) {\n    // Your code here\n    return result;\n}',
     java: '// Java solution\nclass Solution {\n    public int solve(int input) {\n        // Your code here\n        return result;\n    }\n}'
   };
-    // Effect to update code when question changes
-  useEffect(() => {
-    if (selectedQuestion && selectedQuestion.solutionTemplate) {
-      // Load the template for the current language when a question is selected
-      const newCode = selectedQuestion.solutionTemplate[language];
-      setCode(newCode);
-      
-      // Notify parent component of code change
-      if (onCodeChange) {
-        onCodeChange(newCode);
-      }
+
+  // Theme configuration
+  const editorTheme = {
+    colors: {
+      'editor.background': '#1e1e1e',
+      'editor.foreground': '#d4d4d4',
+      'editor.lineHighlightBackground': '#2c2c2c',
+      'editorLineNumber.foreground': '#858585',
+      'editor.selectionBackground': '#264f78',
+      'editor.inactiveSelectionBackground': '#3a3d41'
     }
-  }, [selectedQuestion, language, onCodeChange]);
-  
-  // Handle editor mount
-  const handleEditorDidMount = (editor: any) => {
-    editorRef.current = editor;
   };
 
-  // Handle language change
-  const handleLanguageChange = (newLanguage: 'javascript' | 'python' | 'cpp' | 'java') => {
+  // Handle editor mount
+  const handleEditorDidMount: OnMount = useCallback((editor, monaco) => {
+    editorRef.current = editor;
+    setIsLoading(false);
+
+    // Define custom theme
+    monaco.editor.defineTheme('mitraTheme', {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [],
+      colors: editorTheme.colors
+    });
+
+    // Set the theme
+    monaco.editor.setTheme('mitraTheme');
+
+    // Configure editor
+    editor.updateOptions({
+      minimap: { enabled: false },
+      fontSize: 14,
+      lineNumbers: 'on',
+      renderWhitespace: 'all',
+      tabSize: 2,
+      scrollBeyondLastLine: false,
+      automaticLayout: true,
+      wordWrap: 'on',
+      snippetSuggestions: 'top',
+      suggestOnTriggerCharacters: true,
+      acceptSuggestionOnEnter: 'on',
+      cursorBlinking: 'smooth',
+      cursorSmoothCaretAnimation: 'on'
+    });
+
+    // Add custom keybindings
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+      // Save functionality can be added here
+      console.log('Save command triggered');
+    });
+  }, []);
+
+  // Handle code changes
+  const handleEditorChange: OnChange = useCallback((value) => {
+    if (value !== undefined) {
+      setCode(value);
+      onCodeChange?.(value);
+    }
+  }, [onCodeChange]);
+
+  // Handle language changes
+  const handleLanguageChange = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
+    const newLanguage = event.target.value as 'javascript' | 'python' | 'cpp' | 'java';
     setLanguage(newLanguage);
+    onLanguageChange?.(newLanguage);
     
-    // If we have a selected question, use its template
-    if (selectedQuestion && selectedQuestion.solutionTemplate) {
-      const newCode = selectedQuestion.solutionTemplate[newLanguage];
-      setCode(newCode);
-      if (onCodeChange) {
-        onCodeChange(newCode);
-      }
+    // Update code template when language changes
+    if (selectedQuestion?.solutionTemplate?.[newLanguage]) {
+      setCode(selectedQuestion.solutionTemplate[newLanguage]);
     } else {
-      // Otherwise use the default template
-      const newCode = defaultCodeSnippets[newLanguage];
-      setCode(newCode);
-      if (onCodeChange) {
-        onCodeChange(newCode);
-      }
+      setCode(defaultCodeSnippets[newLanguage]);
     }
-    
-    // Notify parent component of language change
-    if (onLanguageChange) {
-      onLanguageChange(newLanguage);
+  }, [selectedQuestion, onLanguageChange]);
+
+  // Effect to update code when question changes
+  useEffect(() => {
+    if (selectedQuestion?.solutionTemplate?.[language]) {
+      setCode(selectedQuestion.solutionTemplate[language]);
     }
-  };
-  
-  // Run code (will be implemented with backend integration later)
-  const runCode = () => {
-    setIsRunning(true);
-    console.log(`Running ${language} code:`, code);
-    
-    // Simulate API call with delay
-    setTimeout(() => {
-      setIsRunning(false);
-      // This will be replaced with actual execution later
-      alert('Code execution will be implemented in a future phase.');
-    }, 1500);
-  };
-    // Submit solution for AI analysis and test case validation
-  const submitSolution = () => {
-    setIsSubmitting(true);
-    
-    // The actual analysis and validation will be handled by the parent component
-    if (selectedQuestion) {
-      // Just notify the parent that a submission is happening
-      if (onCodeChange) {
-        // Trigger the parent's handler with current code to initiate analysis
-        onCodeChange(code);
-      }
-      
-      // Set a timeout to reset the submitting state
-      setTimeout(() => {
-        setIsSubmitting(false);
-      }, 500);
-    } else {
-      setIsSubmitting(false);
-      alert('Please select a question first.');
-    }
-  };
-    // Reset code to default for current language
-  const resetCode = () => {
-    let newCode: string;
-    
-    if (selectedQuestion && selectedQuestion.solutionTemplate) {
-      newCode = selectedQuestion.solutionTemplate[language];
-      setCode(newCode);
-    } else {
-      newCode = defaultCodeSnippets[language];
-      setCode(newCode);
-    }
-    
-    // Notify parent component of code change
-    if (onCodeChange) {
-      onCodeChange(newCode);
-    }
-  };
+  }, [selectedQuestion, language]);
 
   return (
     <div className="code-editor-container">
-      <div className="language-selector">
-        {supportedLanguages.map(lang => (
-          <button 
-            key={lang.id}
-            className={`lang-btn ${language === lang.id ? 'active' : ''}`}
-            onClick={() => handleLanguageChange(lang.id)}
-          >
-            {lang.name}
-          </button>
-        ))}
+      <div className="editor-toolbar bg-gray-800 p-2 rounded-t-lg flex items-center justify-between">
+        <select
+          value={language}
+          onChange={handleLanguageChange}
+          className="bg-gray-700 text-white px-3 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          {supportedLanguages.map(lang => (
+            <option key={lang.id} value={lang.id}>
+              {lang.name}
+            </option>
+          ))}
+        </select>
       </div>
-      
-      {selectedQuestion && (
-        <div className="selected-question-info px-3 py-2 bg-blue-50 border-b border-blue-200">
-          <p className="font-medium text-blue-800">
-            {selectedQuestion.title} 
-            <span className={`ml-2 px-2 py-0.5 text-xs rounded-full ${
-              selectedQuestion.difficulty === 'easy' ? 'bg-green-100 text-green-800' : 
-              selectedQuestion.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-800' : 
-              'bg-red-100 text-red-800'
-            }`}>
-              {selectedQuestion.difficulty}
-            </span>
-          </p>
-        </div>
-      )}
-      
-      <div className="monaco-container">
+
+      <div className="editor-wrapper relative h-[500px] rounded-b-lg overflow-hidden">
+        {isLoading && (
+          <div className="absolute inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center">
+            <div className="loading-spinner"></div>
+          </div>
+        )}
+        
         <Editor
-          height="60vh"
-          language={supportedLanguages.find(l => l.id === language)?.monacoId}
+          height="100%"
+          language={language}
           value={code}
-          onChange={(value) => {
-            const newValue = value || '';
-            setCode(newValue);
-            if (onCodeChange) {
-              onCodeChange(newValue);
-            }
-          }}
+          onChange={handleEditorChange}
           onMount={handleEditorDidMount}
-          theme="vs-dark"
           options={{
-            minimap: { enabled: true },
+            readOnly: false,
+            minimap: { enabled: false },
             fontSize: 14,
+            lineNumbers: 'on',
+            renderWhitespace: 'selection',
             scrollBeyondLastLine: false,
             automaticLayout: true,
-            tabSize: 2,
-            renderLineHighlight: 'all',
-            wordWrap: 'on'
           }}
+          loading={<div className="text-gray-400">Loading editor...</div>}
         />
-      </div>
-      
-      <div className="editor-actions">
-        <button 
-          className="run-button flex items-center" 
-          onClick={runCode}
-          disabled={isRunning || isSubmitting}
-        >
-          {isRunning ? (
-            <>
-              <span className="inline-block animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white mr-2"></span>
-              Running...
-            </>
-          ) : 'Run Code'}
-        </button>
-        
-        <button 
-          className="submit-button flex items-center" 
-          onClick={submitSolution}
-          disabled={isRunning || isSubmitting}
-        >
-          {isSubmitting ? (
-            <>
-              <span className="inline-block animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white mr-2"></span>
-              Submitting...
-            </>
-          ) : 'Submit Solution'}
-        </button>
-        
-        <button 
-          className="reset-button" 
-          onClick={resetCode}
-          disabled={isRunning || isSubmitting}
-        >
-          Reset
-        </button>
+
+        {error && (
+          <div className="absolute bottom-0 left-0 right-0 bg-red-500 text-white px-4 py-2">
+            {error}
+          </div>
+        )}
       </div>
     </div>
   );
 };
 
-export default CodeEditor;
+export default React.memo(CodeEditor);
