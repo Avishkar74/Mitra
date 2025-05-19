@@ -5,19 +5,24 @@ import QuestionBrowser from '../components/features/QuestionBrowser';
 import QuestionDetail from '../components/features/QuestionDetail';
 import CodeEditor from '../components/features/CodeEditor';
 import AIAvatar from '../components/features/AIAvatar';
+import CodeAnalyzer from '../components/features/CodeAnalyzer';
+import TestCaseValidator from '../components/features/TestCaseValidator';
 import ErrorBoundary from '../components/common/ErrorBoundary';
-import type { CodingQuestion } from '../types/questions';
+import type { CodingQuestion, AIFeedback, TestValidationResult } from '../types/questions';
 
 /**
  * CompanionMode - Main component for the coding companion mode
  * Displays the question selection, code editor and AI avatar
  */
 const CompanionMode: React.FC = () => {
-  // State for the selected question, code, view mode, and code editing
-  const [selectedQuestion, setSelectedQuestion] = useState<CodingQuestion | null>(null);
+  // State for the selected question, code, view mode, and code editing  const [selectedQuestion, setSelectedQuestion] = useState<CodingQuestion | null>(null);
   const [viewMode, setViewMode] = useState<'browse' | 'detail'>('browse');
   const [currentCode, setCurrentCode] = useState<string>('// Write your code here');
   const [currentLanguage, setCurrentLanguage] = useState<'javascript' | 'python' | 'cpp' | 'java'>('javascript');
+  const [showAnalysis, setShowAnalysis] = useState<boolean>(false);
+  const [showTestValidation, setShowTestValidation] = useState<boolean>(false);
+  const [aiFeedback, setAiFeedback] = useState<AIFeedback | null>(null);
+  const [testResults, setTestResults] = useState<TestValidationResult | null>(null);
     // Handle question selection - memoized to prevent unnecessary re-renders
   const handleSelectQuestion = useCallback((question: CodingQuestion) => {
     setSelectedQuestion(question);
@@ -28,15 +33,44 @@ const CompanionMode: React.FC = () => {
   const handleBackToBrowse = useCallback(() => {
     setViewMode('browse');
   }, []);
-
   // Handle code changes from the editor - memoized
   const handleCodeChange = useCallback((code: string) => {
     setCurrentCode(code);
-  }, []);
+    
+    // Reset analysis and test validation when code changes
+    if (showAnalysis || showTestValidation) {
+      setShowAnalysis(false);
+      setShowTestValidation(false);
+    }
+  }, [showAnalysis, showTestValidation]);
 
   // Handle language changes from the editor - memoized
   const handleLanguageChange = useCallback((language: 'javascript' | 'python' | 'cpp' | 'java') => {
     setCurrentLanguage(language);
+    
+    // Reset analysis and test validation when language changes
+    if (showAnalysis || showTestValidation) {
+      setShowAnalysis(false);
+      setShowTestValidation(false);
+    }
+  }, [showAnalysis, showTestValidation]);
+  
+  // Handle code submission for AI analysis
+  const handleCodeSubmission = useCallback(() => {
+    if (selectedQuestion) {
+      setShowAnalysis(true);
+      setShowTestValidation(true);
+    }
+  }, [selectedQuestion]);
+  
+  // Handle AI analysis completion
+  const handleAnalysisComplete = useCallback((feedback: AIFeedback) => {
+    setAiFeedback(feedback);
+  }, []);
+  
+  // Handle test validation completion
+  const handleValidationComplete = useCallback((results: TestValidationResult) => {
+    setTestResults(results);
   }, []);
   // Handle errors in components - memoized
   const handleComponentError = useCallback((error: Error, errorInfo: React.ErrorInfo) => {
@@ -91,12 +125,34 @@ const CompanionMode: React.FC = () => {
           <div className="editor-panel md:col-span-6">
             <ErrorBoundary onError={handleComponentError}>
               {useMemo(() => (
-                <CodeEditor 
-                  selectedQuestion={selectedQuestion} 
-                  onCodeChange={handleCodeChange}
-                  onLanguageChange={handleLanguageChange}
-                />
-              ), [selectedQuestion, handleCodeChange, handleLanguageChange])}
+                <>
+                  <CodeEditor 
+                    selectedQuestion={selectedQuestion} 
+                    onCodeChange={handleCodeChange}
+                    onLanguageChange={handleLanguageChange}
+                  />
+                  
+                  {selectedQuestion && showAnalysis && (
+                    <CodeAnalyzer 
+                      code={currentCode}
+                      language={currentLanguage}
+                      questionId={selectedQuestion.id}
+                      onAnalysisComplete={handleAnalysisComplete}
+                    />
+                  )}
+                  
+                  {selectedQuestion && showTestValidation && (
+                    <TestCaseValidator
+                      code={currentCode}
+                      language={currentLanguage}
+                      questionId={selectedQuestion.id}
+                      onValidationComplete={handleValidationComplete}
+                    />
+                  )}
+                </>
+              ), [selectedQuestion, handleCodeChange, handleLanguageChange, showAnalysis, 
+                  showTestValidation, currentCode, currentLanguage, handleAnalysisComplete, 
+                  handleValidationComplete])}
             </ErrorBoundary>
           </div>
           

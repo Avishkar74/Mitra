@@ -95,18 +95,26 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       alert('Code execution will be implemented in a future phase.');
     }, 1500);
   };
-  
-  // Submit solution (will be implemented with AI integration later)
+    // Submit solution for AI analysis and test case validation
   const submitSolution = () => {
     setIsSubmitting(true);
-    console.log(`Submitting ${language} solution:`, code);
     
-    // Simulate API call with delay
-    setTimeout(() => {
+    // The actual analysis and validation will be handled by the parent component
+    if (selectedQuestion) {
+      // Just notify the parent that a submission is happening
+      if (onCodeChange) {
+        // Trigger the parent's handler with current code to initiate analysis
+        onCodeChange(code);
+      }
+      
+      // Set a timeout to reset the submitting state
+      setTimeout(() => {
+        setIsSubmitting(false);
+      }, 500);
+    } else {
       setIsSubmitting(false);
-      // This will be replaced with actual submission later
-      alert('Solution submission will be implemented in a future phase.');
-    }, 2000);
+      alert('Please select a question first.');
+    }
   };
     // Reset code to default for current language
   const resetCode = () => {

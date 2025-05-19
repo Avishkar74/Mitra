@@ -1,6 +1,9 @@
 import os
+import json
+import asyncio
 from dotenv import load_dotenv
 import google.generativeai as genai
+from typing import Dict, Any, List, Optional
 
 # Load environment variables
 load_dotenv()
@@ -17,6 +20,7 @@ class GeminiService:
         
         genai.configure(api_key=self.api_key)
         self.model = genai.GenerativeModel('gemini-pro')
+        self.code_model = genai.GenerativeModel('gemini-pro-code')
     
     async def analyze_code(self, code, language, question):
         """Analyze code and provide feedback"""
@@ -74,6 +78,67 @@ class GeminiService:
         
         response = await self.model.generate_content_async(prompt)
         return response.text
+
+    async def validate_with_test_cases(self, code: str, language: str, question: Dict[str, Any]) -> Dict[str, Any]:
+        """Validate code against test cases"""
+        # Get test cases from the question
+        test_cases = question.get("test_cases", [])
+        if not test_cases:
+            return {
+                "passed": False,
+                "message": "No test cases available for validation",
+                "test_results": []
+            }
+        
+        # Prepare the prompt with test cases
+        test_cases_str = json.dumps(test_cases)
+        
+        prompt = f"""
+        You are tasked with validating a code solution against test cases. Here's the problem:
+        
+        Problem: {question['title']}
+        
+        Description: {question['description']}
+        
+        The user has submitted the following solution in {language}:
+        
+        ```{language}
+        {code}
+        ```
+        
+        Please validate this code against these test cases:
+        {test_cases_str}
+        
+        For each test case:
+        1. Determine if the code would pass the test case
+        2. If not, explain why
+        
+        Return your response as a JSON object with these fields:
+        - passed: Boolean indicating if ALL tests passed
+        - message: Overall summary message
+        - test_results: Array of test results, each containing:
+          - test_case_id: ID of the test case
+          - passed: Boolean indicating if this test passed
+          - input: The input used
+          - expected_output: What was expected
+          - actual_output: What would be produced (or description if error)
+          - message: Explanation of why it passed or failed
+        """
+        
+        # Use the code-specialized model for better code evaluation
+        response = await self.code_model.generate_content_async(prompt)
+        
+        try:
+            # Parse the JSON response
+            json_response = json.loads(response.text)
+            return json_response
+        except json.JSONDecodeError:
+            # If JSON parsing fails, return a structured error response
+            return {
+                "passed": False,
+                "message": "Error validating code: Could not parse test results",
+                "test_results": []
+            }
 
 # Singleton instance
 gemini = GeminiService()

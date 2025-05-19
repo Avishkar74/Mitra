@@ -29,13 +29,34 @@ export interface CodingQuestion {
   };
 }
 
+export interface CodeIssue {
+  lineNumber?: number;
+  message: string;
+  suggestion?: string;
+}
+
 export interface AIFeedback {
-  type: 'syntax' | 'logic' | 'efficiency' | 'bestPractice' | 'general';
+  type: 'syntax' | 'logic' | 'efficiency' | 'bestPractice' | 'general' | 'error';
   message: string;
   code?: string;
-  lineNumber?: number;
+  codeIssues?: CodeIssue[];
   suggestion?: string;
   emotion?: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused';
+}
+
+export interface TestCaseResult {
+  test_case_id: string;
+  passed: boolean;
+  input: any;
+  expected_output: any;
+  actual_output: any;
+  message: string;
+}
+
+export interface TestValidationResult {
+  passed: boolean;
+  message: string;
+  test_results: TestCaseResult[];
 }
 
 export interface FeedbackMessage {
