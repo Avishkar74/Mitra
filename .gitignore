@@ -1,0 +1,98 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.Trash-*
+
+# Editor directories and files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+*.sublime-workspace
+*.sublime-project
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Frontend specific
+# Logs
+frontend/logs
+frontend/*.log
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/pnpm-debug.log*
+frontend/lerna-debug.log*
+
+# Build outputs
+frontend/node_modules
+frontend/dist
+frontend/dist-ssr
+frontend/coverage
+frontend/.eslintcache
+frontend/*.local
+
+# Backend specific
+# Python
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/**/__pycache__/
+backend/**/**/**/__pycache__/
+backend/*.py[cod]
+backend/*$py.class
+backend/.pytest_cache/
+backend/.coverage
+backend/htmlcov/
+backend/.tox/
+backend/.nox/
+backend/venv/
+backend/.env
+
+# Virtual Environment
+**/venv/
+**/env/
+**/.env
+**/.venv
+**/ENV/
+**/.python-version
+**/.env.local
+**/.env.development.local
+**/.env.test.local
+**/.env.production.local
+
+# Dependency directories
+**/node_modules/
+**/jspm_packages/
+
+# Build outputs
+**/dist/
+**/build/
+**/out/
+**/.next/
+**/coverage/
+
+# Misc
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.example
+
+# Cache
+.cache/
+.parcel-cache/
+.npm
+.eslintcache
+.stylelintcache
+
+# Local development
+.vercel
+.netlify
+.serverless/
