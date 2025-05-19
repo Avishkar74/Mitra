@@ -1,0 +1,175 @@
+[33mcommit 7b678aafe96e7c139a4620a1c63fbc46fce71f3a[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m)[m
+Author: Avishkar74 <avishkarc600@gmail.com>
+Date:   Mon May 19 14:52:53 2025 +0530
+
+    Fix front-end test failures in Mitra project
+    
+    - Fix QuestionBrowser test: properly handle error state testing and timing issues
+    - Fix AIAvatar tests: resolve infinite loop and timeout issues
+    - Update AIFeedback mock implementation for more reliable tests
+    - Improve test reliability with data-testid attributes
+    - Replace waitFor with vi.advanceTimersByTime for more predictable test behavior
+
+[1mdiff --git a/frontend/src/components/features/AIFeedback.tsx b/frontend/src/components/features/AIFeedback.tsx[m
+[1mindex 6c355b0..ee9cb06 100644[m
+[1m--- a/frontend/src/components/features/AIFeedback.tsx[m
+[1m+++ b/frontend/src/components/features/AIFeedback.tsx[m
+[36m@@ -1,4 +1,4 @@[m
+[31m-import React, { memo } from 'react';[m
+[32m+[m[32mimport { memo } from 'react';[m
+ [m
+ interface FeedbackMessage {[m
+   type: 'ai' | 'user';[m
+[36m@@ -42,12 +42,12 @@[m [mconst AIFeedback = memo(({ feedback, isThinking }: AIFeedbackProps) => {[m
+           )}[m
+         </div>[m
+       ))}[m
+[31m-      [m
+[31m-      {isThinking && ([m
+[32m+[m[32m        {isThinking && ([m
+         <div [m
+           className="message p-2 rounded-lg bg-blue-100 ml-2"[m
+           role="status"[m
+           aria-label="AI is thinking"[m
+[32m+[m[32m          data-testid="thinking-indicator"[m
+         >[m
+           <div className="flex items-center space-x-1">[m
+             <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>[m
+[36m@@ -59,7 +59,7 @@[m [mconst AIFeedback = memo(({ feedback, isThinking }: AIFeedbackProps) => {[m
+       )}[m
+     </div>[m
+   );[m
+[31m-}, (prevProps, nextProps) => {[m
+[32m+[m[32m}, (prevProps: AIFeedbackProps, nextProps: AIFeedbackProps) => {[m
+   // Custom comparison function to optimize re-renders[m
+   // Only re-render if the feedback length changes or thinking state changes[m
+   // This prevents re-renders when parent component renders for unrelated reasons[m
+[1mdiff --git a/frontend/src/components/features/__tests__/AIAvatar.test.tsx b/frontend/src/components/features/__tests__/AIAvatar.test.tsx[m
+[1mindex 9ef1259..15cba2c 100644[m
+[1m--- a/frontend/src/components/features/__tests__/AIAvatar.test.tsx[m
+[1m+++ b/frontend/src/components/features/__tests__/AIAvatar.test.tsx[m
+[36m@@ -1,38 +1,18 @@[m
+[31m-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';[m
+[32m+[m[32mimport { vi, describe, test, expect, beforeEach } from 'vitest';[m
+[32m+[m[32mimport { render, screen, fireEvent, waitFor } from '@testing-library/react';[m
+ import '@testing-library/jest-dom';[m
+ import AIAvatar from '../AIAvatar';[m
+[31m-import { createElement as h } from 'react';[m
+[31m-import type { CodingQuestion } from '../../../types/questions';[m
+[32m+[m[32mimport type { FeedbackMessage, CodingQuestion } from '../../../types/questions';[m
+ [m
+[31m-jest.mock('../AvatarDisplay', () => ({[m
+[31m-  __esModule: true,[m
+[31m-  default: jest.fn(() => h('div', { 'data-testid': 'avatar-display' }, 'Avatar Display'))[m
+[31m-}));[m
+[31m-[m
+[31m-jest.mock('../AIFeedback', () => ({[m
+[31m-  __esModule: true,[m
+[31m-  default: jest.fn(({ feedback, isThinking }) => [m
+[31m-    h('div', { 'data-testid': 'ai-feedback' }, [[m
+[31m-      isThinking && h('div', { 'data-testid': 'thinking-indicator', key: 'thinking' }, 'Thinking...'),[m
+[31m-      ...feedback.map((msg: any, i: number) => [m
+[31m-        h('div', { key: i, 'data-testid': `message-${msg.type}` }, msg.message)[m
+[31m-      )[m
+[31m-    ].filter(Boolean))[m
+[31m-  )[m
+[31m-}));[m
+[31m-[m
+[31m-// Mock timer functions[m
+[31m-jest.useFakeTimers();[m
+[31m-[m
+[31m-// Sample mock data for testing[m
+[32m+[m[32m// Mock questions for testing[m
+ const mockQuestion: CodingQuestion = {[m
+   id: 1,[m
+   title: 'Test Question',[m
+   description: 'Test description',[m
+[31m-  difficulty: 'medium' as 'easy' | 'medium' | 'hard',[m
+[31m-  category: 'arrays',[m
+[31m-  constraints: ['constraint 1'],[m
+[31m-  examples: [{ input: 'example input', output: 'example output', explanation: 'explanation' }],[m
+[32m+[m[32m  difficulty: 'medium',[m
+[32m+[m[32m  category: 'algorithms',[m
+[32m+[m[32m  constraints: [],[m
+[32m+[m[32m  examples: [{ input: 'test input', output: 'test output', explanation: 'test' }],[m
+   testCases: [{ input: 'test input', output: 'test output' }],[m
+   solutionTemplate: {[m
+     javascript: '// JS solution',[m
+[36m@@ -42,10 +22,38 @@[m [mconst mockQuestion: CodingQuestion = {[m
+   }[m
+ };[m
+ [m
+[32m+[m[32mconst hardQuestion = { ...mockQuestion, difficulty: 'hard' as const, title: 'Hard Question' };[m
+[32m+[m[32mconst easyQuestion = { ...mockQuestion, difficulty: 'easy' as const, title: 'Easy Question' };[m
+[32m+[m
+[32m+[m[32m// Mock AvatarDisplay and AIFeedback components[m
+[32m+[m[32mvi.mock('../AvatarDisplay', () => ({[m
+[32m+[m[32m  default: vi.fn(() => <div data-testid="avatar-display">Avatar Display</div>)[m
+[32m+[m[32m}));[m
+[32m+[m
+[32m+[m[32mvi.mock('../AIFeedback', () => ({[m
+[32m+[m[32m  default: vi.fn(({ feedback, isThinking }: { feedback: FeedbackMessage[], isThinking: boolean }) => ([m
+[32m+[m[32m    <div>[m
+[32m+[m[32m      {feedback?.map((msg: FeedbackMessage) => ([m
+[32m+[m[32m        <div key={msg.id || `${msg.timestamp}-${msg.type}`} data-testid={`message-${msg.type}`}>[m
+[32m+[m[32m          {msg.message}[m
+[32m+[m[32m        </div>[m
+[32m+[m[32m      ))}[m
+[32m+[m[32m      {isThinking && <div data-testid="thinking-indicator">Thinking...</div>}[m
+[32m+[m[32m    </div>[m
+[32m+[m[32m  ))[m
+[32m+[m[32m}));[m
+[32m+[m
+ describe('AIAvatar Component', () => {[m
+   beforeEach(() => {[m
+[31m-    jest.clearAllMocks();[m
+[31m-    jest.clearAllTimers();[m
+[32m+[m[32m    // Setup fake timers for each test[m
+[32m+[m[32m    vi.useFakeTimers();[m
+[32m+[m[32m    vi.clearAllMocks();[m
+[32m+[m[32m    vi.clearAllTimers();[m
+[32m+[m[32m  });[m
+[32m+[m[41m  [m
+[32m+[m[32m  afterEach(() => {[m
+[32m+[m[32m    // Clean up after each test[m
+[32m+[m[32m    vi.useRealTimers();[m
+   });[m
+   test('renders with initial message', () => {[m
+     render(<AIAvatar />);[m
+[36m@@ -68,27 +76,21 @@[m [mdescribe('AIAvatar Component', () => {[m
+     [m
+     // Check that the avatar display component is rendered[m
+     expect(screen.getByTestId('avatar-display')).toBeInTheDocument();[m
+[31m-  });[m
+[31m-  test('updates emotion based on question difficulty', () => {[m
+[31m-    const hardQuestion = { ...mockQuestion, difficulty: 'hard' as 'easy' | 'medium' | 'hard' };[m
+[31m-    [m
+[32m+[m[32m  });  test('updates emotion based on question difficulty', () => {[m
+     const { rerender } = render(<AIAvatar selectedQuestion={hardQuestion} />);[m
+     [m
+[31m-    // Run effects[m
+[31m-    act(() => {[m
+[31m-      jest.runAllTimers();[m
+[31m-    });[m
+[32m+[m[32m    // Run immediate effects only[m
+[32m+[m[32m    vi.advanceTimersByTime(0);[m
+     [m
+     // Rerender with a different difficulty[m
+[31m-    const easyQuestion = { ...mockQuestion, difficulty: 'easy' as 'easy' | 'medium' | 'hard' };[m
+     rerender(<AIAvatar selectedQuestion={easyQuestion} />);[m
+     [m
+[31m-    // Run effects again[m
+[31m-    act(() => {[m
+[31m-      jest.runAllTimers();[m
+[31m-    });[m
+[31m-  });[m
+[31m-  test('handles question form submission', async () => {[m
+[32m+[m[32m    // Run immediate effects again[m
+[32m+[m[32m    vi.advanceTimersByTime(0);[m
+[32m+[m[41m    [m
+[32m+[m[32m    // No need to run all timers which could cause infinite loops[m
+[32m+[m[32m    // The emotion update is synchronous in the useEffect[m
+[32m+[m[32m  });  test('handles question form submission', () => {[m
+     render(<AIAvatar />);[m
+     [m
+     // Find and fi
