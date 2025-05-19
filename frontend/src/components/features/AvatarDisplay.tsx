@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
+import RiveAvatar from './RiveAvatar';
 import AvatarPlaceholder from '../common/AvatarPlaceholder';
 import type { CodingQuestion } from '../../types/questions';
 
@@ -21,17 +22,22 @@ const AvatarDisplay = memo(({
   currentCode,
   currentLanguage 
 }: AvatarDisplayProps) => {
+  const [riveError, setRiveError] = useState<Error | null>(null);
+
   return (
     <div 
       className={`avatar-display flex-1 flex flex-col items-center justify-center mb-4 rounded-lg bg-gray-100 relative ${isSpeaking ? 'speaking' : ''}`}
       aria-live="polite"
       aria-atomic="true"
-      role="img"
-      aria-label={`AI avatar with ${emotion} expression${isSpeaking ? ', currently speaking' : ''}`}
     >
-      {/* Using our placeholder component until we integrate Rive */}
-      <AvatarPlaceholder emotion={emotion} isSpeaking={isSpeaking} />
+      {/* Fallback to placeholder if Rive fails */}
+      {riveError ? (
+        <AvatarPlaceholder emotion={emotion} isSpeaking={isSpeaking} />
+      ) : (
+        <RiveAvatar emotion={emotion} isSpeaking={isSpeaking} onError={setRiveError} />
+      )}
       
+      {/* Status indicators */}
       {selectedQuestion && (
         <div className="absolute top-2 left-2 bg-blue-50 px-2 py-1 rounded-md text-xs text-blue-800">
           Helping with: {selectedQuestion.title}

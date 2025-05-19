@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AIFeedback } from '../../types/questions';
+import type { AIFeedback } from '../../types/questions';
 import { AIService } from '../../services/api';
 
 interface CodeAnalyzerProps {
