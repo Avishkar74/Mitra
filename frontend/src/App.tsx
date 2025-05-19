@@ -1,12 +1,13 @@
 import './App.css'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import CompanionMode from './pages/CompanionMode'
+import DashboardPage from './pages/DashboardPage'
+import WebSpeechDemoPage from './pages/WebSpeechDemoPage'
 import ErrorBoundary from './components/common/ErrorBoundary'
+import AppProviders from './components/providers/AppProviders'
 
 function App() {
-  // The app is currently only showing CompanionMode
-  // In the future, this will manage navigation between different modes
-
   return (
     <ErrorBoundary
       fallback={
@@ -22,9 +23,16 @@ function App() {
         </div>
       }
     >
-      <AppLayout>
-        <CompanionMode />
-      </AppLayout>
+      <AppProviders>
+        <AppLayout>
+          <Routes>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/solve" element={<CompanionMode />} />
+            <Route path="/speech" element={<WebSpeechDemoPage />} />
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </AppLayout>
+      </AppProviders>
     </ErrorBoundary>
   )
 }

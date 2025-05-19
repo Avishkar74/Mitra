@@ -10,7 +10,7 @@ Mitra is an AI-powered coding companion and interview preparation platform desig
 - Ask questions and receive AI guidance
 - Interactive AI avatar with different emotional states
 - Support for Java, Python, C++, and JavaScript
-- Voice interaction capabilities
+- Voice interaction capabilities using Web Speech API
 
 ### Interview Mode (Coming Soon)
 - Practice coding interviews with AI interviewer
@@ -46,7 +46,8 @@ Mitra is an AI-powered coding companion and interview preparation platform desig
 - Vite
 - Monaco Editor for code editing
 - React Rive for avatar animations
-- Vocode for voice interaction
+- Web Speech API for voice interaction
+- Chakra UI for speech components
 - Vitest for testing
 
 ### Backend
@@ -143,7 +144,45 @@ This project is being developed in 10 phases:
    - Built test case validation logic
 
 6. Avatar Animation System
-7. Voice Integration
+7. ✅ Voice Integration
+   - Implemented Web Speech API integration
+   - Created speech recognition components
+   - Added text-to-speech functionality
+   - Built UI for controlling speech settings
 8. Real-time Feedback System
 9. Performance Scoring
 10. Integration & Polish
+
+## Voice Integration with Web Speech API
+
+Mitra now uses the Web Speech API for voice interaction, replacing the previous Google Cloud Speech API implementation. This change brings several benefits:
+
+1. No external API keys or credentials required
+2. Works directly in modern browsers without additional setup
+3. Lower latency for real-time voice interaction
+4. Privacy-friendly as processing happens locally in many cases
+5. Supports a wide range of voices and languages
+
+### Key Components:
+
+#### Backend:
+- `utils/web_speech_api.py`: Backend service that provides a Python interface for Web Speech API
+- `api/routes/web_speech.py`: API routes for the frontend to communicate with
+- `test_web_speech.py`: Test script for the Web Speech API functionality
+
+#### Frontend:
+- `src/services/webSpeechService.js`: JavaScript service that interfaces with browser's Web Speech API
+- `src/hooks/useWebSpeech.js`: React hook for using speech recognition and synthesis
+- `src/components/SpeechRecognitionComponent.jsx`: UI component for speech recognition
+- `src/components/TextToSpeechComponent.jsx`: UI component for text-to-speech
+- `src/pages/WebSpeechDemoPage.jsx`: Demo page showcasing the Web Speech API functionality
+
+### Browser Compatibility:
+
+The Web Speech API is best supported in:
+- Google Chrome
+- Microsoft Edge
+- Safari
+- Firefox (partial support)
+
+For optimal experience, use Chrome or Edge browsers.

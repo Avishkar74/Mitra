@@ -1,14 +1,12 @@
 import { memo, useState } from 'react';
 import RiveAvatar from './RiveAvatar';
 import AvatarPlaceholder from '../common/AvatarPlaceholder';
-import type { CodingQuestion } from '../../types/questions';
+import type { AvatarEmotion, EyePosition } from '../../types/avatar';
 
 interface AvatarDisplayProps {
-  emotion: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused';
+  emotion: AvatarEmotion;
   isSpeaking: boolean;
-  selectedQuestion?: CodingQuestion | null;
-  currentCode?: string;
-  currentLanguage?: string;
+  eyePosition?: EyePosition;
 }
 
 /**
@@ -17,16 +15,14 @@ interface AvatarDisplayProps {
  */
 const AvatarDisplay = memo(({ 
   emotion, 
-  isSpeaking, 
-  selectedQuestion, 
-  currentCode,
-  currentLanguage 
+  isSpeaking,
+  eyePosition = { x: 0, y: 0 }
 }: AvatarDisplayProps) => {
   const [riveError, setRiveError] = useState<Error | null>(null);
 
   return (
     <div 
-      className={`avatar-display flex-1 flex flex-col items-center justify-center mb-4 rounded-lg bg-gray-100 relative ${isSpeaking ? 'speaking' : ''}`}
+      className={`avatar-display flex-1 flex flex-col items-center justify-center rounded-lg relative ${isSpeaking ? 'speaking' : ''} ${emotion === 'focused' ? 'focused' : ''}`}
       aria-live="polite"
       aria-atomic="true"
     >
@@ -34,45 +30,31 @@ const AvatarDisplay = memo(({
       {riveError ? (
         <AvatarPlaceholder emotion={emotion} isSpeaking={isSpeaking} />
       ) : (
-        <RiveAvatar emotion={emotion} isSpeaking={isSpeaking} onError={setRiveError} />
+        <RiveAvatar 
+          emotion={emotion} 
+          isSpeaking={isSpeaking} 
+          onError={setRiveError}
+          eyePosition={eyePosition}
+        />
       )}
       
       {/* Status indicators */}
-      {selectedQuestion && (
-        <div className="absolute top-2 left-2 bg-blue-50 px-2 py-1 rounded-md text-xs text-blue-800">
-          Helping with: {selectedQuestion.title}
+      {emotion === 'focused' && (
+        <div className="absolute top-2 left-2 bg-blue-100 px-2 py-1 rounded-md text-xs text-blue-800 animate-pulse">
+          Focused on code
         </div>
       )}
       
-      {currentCode && currentCode.length > 0 && (
-        <div className="absolute bottom-2 right-2 bg-green-50 px-2 py-1 rounded-md text-xs text-green-800">
-          Analyzing {currentLanguage} code
+      {isSpeaking && (
+        <div className="absolute bottom-2 right-2 bg-green-100 px-2 py-1 rounded-md text-xs text-green-800 flex items-center space-x-1">
+          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+          <span>Speaking</span>
         </div>
       )}
     </div>
   );
-}, (prevProps: AvatarDisplayProps, nextProps: AvatarDisplayProps) => {
-  // Custom comparison function for memoization
-  // Only re-render if any of the displayed properties change
-  if (prevProps.emotion !== nextProps.emotion || prevProps.isSpeaking !== nextProps.isSpeaking) {
-    return false; // Re-render if avatar state changes
-  }
-  
-  // Question title change
-  if ((!prevProps.selectedQuestion && nextProps.selectedQuestion) || 
-      (prevProps.selectedQuestion && !nextProps.selectedQuestion) ||
-      (prevProps.selectedQuestion?.title !== nextProps.selectedQuestion?.title)) {
-    return false;
-  }
-  
-  // Code status changes (code presence or language change)
-  const prevHasCode = prevProps.currentCode && prevProps.currentCode.length > 0;
-  const nextHasCode = nextProps.currentCode && nextProps.currentCode.length > 0;
-  if (prevHasCode !== nextHasCode || prevProps.currentLanguage !== nextProps.currentLanguage) {
-    return false;
-  }
-  
-  return true; // No re-render needed
 });
+
+AvatarDisplay.displayName = 'AvatarDisplay';
 
 export default AvatarDisplay;

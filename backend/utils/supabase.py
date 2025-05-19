@@ -45,5 +45,5 @@ class SupabaseService:
         response = self.client.table("questions").insert(question_data).execute()
         return response.data[0] if response.data else None
 
-# Singleton instance
+# Create a singleton instance
 supabase = SupabaseService()

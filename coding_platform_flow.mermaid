@@ -1,0 +1,49 @@
+flowchart TD
+    A[Landing Page] --> B{After Login}
+    B --> C[User Profile]
+    C --> D[Generate Question]
+    C --> E[Search]
+    
+    %% Generate Question Path
+    D --> F[Question will be formatted by Gemini AI]
+    F --> G[Coding Phase]
+    
+    %% Search Path
+    E --> H[Question Found]
+    H --> G[Coding Phase]
+    
+    %% Coding Phase Layout
+    G --> I[Left Panel - Displays Question]
+    G --> J[Bottom Panel - AI Interaction Space]
+    G --> K[Monaco Editor]
+    
+    %% Monaco Editor Features
+    K --> L[User Types Code]
+    K --> M[Submit]
+    L --> N[Realtime Avatar Feedback]
+    
+    %% AI Interaction Methods
+    J --> O[Chat - Write doubt in the debtor]
+    J --> P[Voice Panel - Records audio and send it]
+    
+    %% Chat Path
+    O --> Q[AI Analyzer]
+    Q --> R[Give response through chat]
+    
+    %% Voice Path
+    P --> Q[AI Analyzer]
+    Q --> S[Give response through Audio]
+    
+    %% Submit Flow
+    M --> T[AI Analyzes Code]
+    T --> U[Correct]
+    T --> V[Wrong]
+    U --> W[Follow Questions]
+    V --> X[AI Responds with Error]
+    W --> Y[Feedback]
+    X --> Z[Back to Coding Phase]
+    
+    %% Loop back to coding phase
+    Z --> G
+    R --> G
+    S --> G

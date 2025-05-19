@@ -1,206 +1,338 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import '../App.css';
-import '../components/features/CompanionMode.css';
-import QuestionBrowser from '../components/features/QuestionBrowser';
-import QuestionDetail from '../components/features/QuestionDetail';
+import { useState, useCallback, useRef } from 'react';
 import CodeEditor from '../components/features/CodeEditor';
 import AIAvatar from '../components/features/AIAvatar';
-import CodeAnalyzer from '../components/features/CodeAnalyzer';
-import TestCaseValidator from '../components/features/TestCaseValidator';
-import ErrorBoundary from '../components/common/ErrorBoundary';
-import type { CodingQuestion, AIFeedback, TestValidationResult } from '../types/questions';
+import AIFeedback from '../components/features/AIFeedback';
+import VoiceControlButton from '../components/features/VoiceControlButton';
+import VoiceFeedback from '../components/features/VoiceFeedback';
+import type { VoiceFeedbackMethods } from '../components/features/VoiceFeedback';
+import voiceCommandService from '../services/voiceCommandService';
+import type { CodingQuestion } from '../types/questions';
 
-/**
- * CompanionMode - Main component for the coding companion mode
- * Displays the question selection, code editor and AI avatar
- */
-const CompanionMode: React.FC = () => {
-  // State for the selected question, code, view mode, and code editing
-  const [selectedQuestion, setSelectedQuestion] = useState<CodingQuestion | null>(null);
-  const [viewMode, setViewMode] = useState<'browse' | 'detail'>('browse');
+const CompanionMode = () => {
+  // State for code editor
   const [currentCode, setCurrentCode] = useState<string>('// Write your code here');
-  const [currentLanguage, setCurrentLanguage] = useState<'javascript' | 'python' | 'cpp' | 'java'>('javascript');
-  const [showAnalysis, setShowAnalysis] = useState<boolean>(false);
-  const [showTestValidation, setShowTestValidation] = useState<boolean>(false);
-  const [aiFeedback, setAiFeedback] = useState<AIFeedback | null>(null);
-  const [testResults, setTestResults] = useState<TestValidationResult | null>(null);
-
-  // Handle question selection - memoized to prevent unnecessary re-renders
-  const handleSelectQuestion = useCallback((question: CodingQuestion) => {
-    setSelectedQuestion(question);
-    setViewMode('detail');
-  }, []);
+  const [currentLanguage, setCurrentLanguage] = useState<'javascript' | 'python' | 'cpp'>('javascript');
   
-  // Handle returning to question browser - memoized
-  const handleBackToBrowse = useCallback(() => {
-    setViewMode('browse');
-  }, []);
-  // Handle code changes from the editor - memoized
-  const handleCodeChange = useCallback((code: string) => {
-    setCurrentCode(code);
+  // Message state
+  const [userMessage, setUserMessage] = useState<string>('');
+  
+  // Feedback state
+  type FeedbackItem = {
+    type: 'ai' | 'user';
+    message: string;
+    timestamp: number;
+    id?: string;
+  };
+  
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([{
+    type: 'ai',
+    message: "I'll help you solve this problem. Let me know when you start coding!",
+    timestamp: Date.now()
+  }]);
+  
+  // UI state
+  const [isThinking, setIsThinking] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  
+  // Refs for voice control
+  const lastSpokenMessageRef = useRef<string>('');
+  const voiceFeedbackRef = useRef<VoiceFeedbackMethods>(null);
+  
+  // Process voice commands
+  const handleVoiceCommand = useCallback((transcript: string) => {
+    // First check for commands
+    const commandResult = voiceCommandService.processSpeechCommand(transcript);
+    if (commandResult) {
+      switch (commandResult.action) {
+        case 'RUN_CODE':
+          // Handle running code
+          break;
+        case 'SUBMIT_CODE':
+          // Handle submitting code
+          break;
+        case 'RESET_CODE':
+          setCurrentCode('// Write your code here');
+          break;
+        case 'CLEAR_CODE':
+          setCurrentCode('');
+          break;
+        case 'CHANGE_LANGUAGE_JAVASCRIPT':
+          setCurrentLanguage('javascript');
+          break;
+        case 'CHANGE_LANGUAGE_PYTHON':
+          setCurrentLanguage('python');
+          break;
+        case 'CHANGE_LANGUAGE_CPP':
+          setCurrentLanguage('cpp');
+          break;
+        case 'STOP_SPEAKING':
+          if (voiceFeedbackRef.current) {
+            voiceFeedbackRef.current.stop();
+          }
+          break;
+        case 'SPEAK_RESPONSE':
+          const lastMessage = feedback[feedback.length - 1];
+          if (lastMessage && lastMessage.type === 'ai') {
+            lastSpokenMessageRef.current = lastMessage.message;
+          }
+          break;
+        case 'MUTE_VOICE':
+          setAutoSpeak(false);
+          break;
+        case 'UNMUTE_VOICE':
+          setAutoSpeak(true);
+          break;
+        default:
+          // If it's an AI-related command, treat it as a query
+          if (commandResult.category === 'ai') {
+            const aiQuery = commandResult.parameters || commandResult.command;
+            handleVoiceQuery(aiQuery);
+          }
+      }
+      return true;
+    }
     
-    // Reset analysis and test validation when code changes
-    if (showAnalysis || showTestValidation) {
-      setShowAnalysis(false);
-      setShowTestValidation(false);
+    // Then check for queries
+    const queryResult = voiceCommandService.processSpeechQuery(transcript);
+    if (queryResult) {
+      handleVoiceQuery(queryResult.text);
+      return true;
     }
-  }, [showAnalysis, showTestValidation]);
-
-  // Handle language changes from the editor - memoized
-  const handleLanguageChange = useCallback((language: 'javascript' | 'python' | 'cpp' | 'java') => {
-    setCurrentLanguage(language);
     
-    // Reset analysis and test validation when language changes
-    if (showAnalysis || showTestValidation) {
-      setShowAnalysis(false);
-      setShowTestValidation(false);
+    return false;
+  }, [feedback, currentCode, currentLanguage]);
+  
+  // Handle voice query
+  const handleVoiceQuery = useCallback(async (query: string) => {
+    setUserMessage(query);
+    await sendMessage(query);
+  }, []);
+  
+  // Handle transcript from speech recognition
+  const handleVoiceTranscript = (transcript: string) => {
+    // Update the message input field with the transcript
+    setUserMessage(transcript);
+  };
+  
+  // Handle complete voice transcripts
+  const handleVoiceTranscriptComplete = (transcript: string) => {
+    // First try to process as a command
+    const wasCommand = handleVoiceCommand(transcript);
+    if (!wasCommand) {
+      // If not a command, update the message input
+      setUserMessage(transcript);
+      // Optionally auto-send messages
+      // sendMessage(transcript);
     }
-  }, [showAnalysis, showTestValidation]);
-    // Handle code submission for AI analysis
-  const handleCodeSubmission = useCallback(() => {
-    if (selectedQuestion && currentCode) {
-      setShowAnalysis(true);
-      setShowTestValidation(true);
-      // Update AI feedback and reset test results when submitting new code
-      setAiFeedback(null);
-      setTestResults(null);
+  };
+  
+  // Send message to AI
+  const sendMessage = async (messageText: string = userMessage) => {
+    if (!messageText.trim()) return;
+    
+    // Add the user message to the feedback
+    setFeedback(prev => [
+      ...prev, 
+      {
+        type: 'user',
+        message: messageText,
+        timestamp: Date.now()
+      }
+    ]);
+    
+    // Set thinking state
+    setIsThinking(true);
+    
+    try {
+      // Here you would actually send the message to your AI backend
+      // For now, we'll simulate a response
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      const aiResponse = `I received your message: "${messageText}"`;
+      
+      setFeedback(prev => [
+        ...prev,
+        {
+          type: 'ai',
+          message: aiResponse,
+          timestamp: Date.now()
+        }
+      ]);
+      
+      // Store this as the last spoken message
+      lastSpokenMessageRef.current = aiResponse;
+      
+    } catch (error) {
+      console.error('Error sending message:', error);
+      setFeedback(prev => [
+        ...prev,
+        {
+          type: 'ai',
+          message: 'Sorry, I encountered an error. Please try again.',
+          timestamp: Date.now()
+        }
+      ]);
+    } finally {
+      setIsThinking(false);
+      setUserMessage('');
     }
-  }, [selectedQuestion, currentCode]);
+  };
   
-  // Handle AI analysis completion
-  const handleAnalysisComplete = useCallback((feedback: AIFeedback) => {
-    setAiFeedback(feedback);
-  }, []);
-  
-  // Handle test validation completion
-  const handleValidationComplete = useCallback((results: TestValidationResult) => {
-    setTestResults(results);
-  }, []);
-  // Handle errors in components - memoized
-  const handleComponentError = useCallback((error: Error, errorInfo: React.ErrorInfo) => {
-    console.error("Component error:", error, errorInfo);
-    // Here you could send error to a logging service
-  }, []);
-  
-  // Memoize error fallback component to prevent recreation on each render
-  const errorFallback = useMemo(() => (
-    <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-      <h3 className="text-lg font-semibold text-red-800 mb-2">Failed to load questions</h3>
-      <p className="mb-4">Sorry, we encountered an error loading the question browser.</p>
-      <button 
-        onClick={() => window.location.reload()}
-        className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
-      >
-        Reload page
-      </button>
-    </div>
-  ), []);
+  // Mock question - in real app this would come from props or API
+  const mockQuestion: CodingQuestion = {
+    id: 1,
+    title: 'Two Sum',
+    description: 'Given an array of integers numbers and an integer target, return indices of the two numbers such that they add up to target.',
+    difficulty: 'easy',
+    category: 'Arrays & Hashing',
+    constraints: [
+      '2 ≤ numbers.length ≤ 10⁴',
+      '-10⁹ ≤ numbers[i] ≤ 10⁹',
+      'Only one valid answer exists'
+    ],
+    examples: [
+      {
+        input: 'numbers = [2,7,11,15], target = 9',
+        output: '[0,1]',
+        explanation: 'Because numbers[0] + numbers[1] = 2 + 7 = 9'
+      }
+    ],
+    testCases: [
+      {
+        input: 'numbers = [2,7,11,15], target = 9',
+        output: '[0,1]',
+        explanation: 'numbers[0] + numbers[1] = 2 + 7 = 9'
+      },
+      {
+        input: 'numbers = [3,2,4], target = 6',
+        output: '[1,2]',
+        explanation: 'numbers[1] + numbers[2] = 2 + 4 = 6'
+      }
+    ],
+    solutionTemplate: {
+      javascript: 'function twoSum(numbers, target) {\n    // Write your code here\n\n}',
+      python: 'def two_sum(numbers, target):\n    # Write your code here\n    pass\n',
+      cpp: 'vector<int> twoSum(vector<int>& numbers, int target) {\n    // Write your code here\n\n}',
+      java: 'public int[] twoSum(int[] numbers, int target) {\n    // Write your code here\n\n}'
+    }
+  };
+
   return (
-    <div className="companion-mode py-6">
-      <div className="container mx-auto px-4">
-        <div className="companion-header mb-6">
-          <h1 className="text-2xl font-bold text-gray-800">Companion Mode</h1>
-          <p className="text-gray-600">Solve coding problems with AI assistance</p>
-          {selectedQuestion && (
-            <button
-              onClick={handleCodeSubmission}
-              className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors"
-              disabled={!currentCode}
-            >
-              {showAnalysis ? 'Analyzing Code...' : 'Analyze Code'}
-            </button>
-          )}
-        </div>
-        
-        <div className="companion-layout grid grid-cols-1 md:grid-cols-12 gap-6">
-          {/* Left panel: Questions */}          <div className="question-panel md:col-span-3 space-y-4">
-            <ErrorBoundary 
-              onError={handleComponentError}
-              fallback={errorFallback}
-            >              {useMemo(() => {
-                return viewMode === 'browse' ? (
-                  <QuestionBrowser onQuestionSelect={handleSelectQuestion} />
-                ) : (
+    <div className="companion-mode container mx-auto px-4">
+      <div className="companion-layout">
+        <div className="flex flex-col bg-[#0A0C1B] rounded-lg p-4 backdrop-blur-sm bg-opacity-80 overflow-hidden">
+          <h1 className="text-2xl font-bold text-white mb-4">{mockQuestion.title}</h1>
+          <div className="space-y-6">
+            <p className="text-gray-300 leading-relaxed">
+              {mockQuestion.description}
+            </p>
+
+            <div className="space-y-2">
+              <h2 className="text-xl font-medium text-white">Example</h2>
+              {mockQuestion.examples.map((example, index) => (
+                <div key={index} className="bg-[#151933] rounded-md p-4 font-mono text-sm">
                   <div>
-                    <button 
-                      onClick={handleBackToBrowse}
-                      className="mb-4 flex items-center text-blue-600 hover:text-blue-800"
-                    >
-                      <span className="mr-1">←</span> Back to questions
-                    </button>
-                    <QuestionDetail question={selectedQuestion} />
+                    <span className="text-gray-500">Input: </span>
+                    <span className="text-gray-300">{example.input}</span>
                   </div>
-                );
-              }, [viewMode, handleSelectQuestion, handleBackToBrowse, selectedQuestion])}
-            </ErrorBoundary>
-          </div>          {/* Middle panel: Code Editor */}
-          <div className="editor-panel md:col-span-6">
-            <ErrorBoundary onError={handleComponentError}>
-              {useMemo(() => (
-                <>
-                  <CodeEditor 
-                    selectedQuestion={selectedQuestion} 
-                    onCodeChange={handleCodeChange}
-                    onLanguageChange={handleLanguageChange}
-                  />
-                  
-                  {selectedQuestion && showAnalysis && (
-                    <div className="mt-4">
-                      <CodeAnalyzer 
-                        code={currentCode}
-                        language={currentLanguage}
-                        questionId={selectedQuestion.id}
-                        onAnalysisComplete={handleAnalysisComplete}
-                      />
-                      
-                      {aiFeedback && (
-                        <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-                          <h3 className="font-semibold text-blue-800">AI Analysis</h3>
-                          <div className="mt-2 text-blue-700">{aiFeedback.message}</div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  
-                  {selectedQuestion && showTestValidation && (
-                    <div className="mt-4">
-                      <TestCaseValidator
-                        code={currentCode}
-                        language={currentLanguage}
-                        questionId={selectedQuestion.id}
-                        onValidationComplete={handleValidationComplete}
-                      />
-                      
-                      {testResults && (
-                        <div className={`mt-4 p-4 rounded-lg ${testResults.passed ? 'bg-green-50' : 'bg-red-50'}`}>
-                          <h3 className={`font-semibold ${testResults.passed ? 'text-green-800' : 'text-red-800'}`}>
-                            Test Results
-                          </h3>
-                          <div className={`mt-2 ${testResults.passed ? 'text-green-700' : 'text-red-700'}`}>
-                            {testResults.message}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              ), [selectedQuestion, handleCodeChange, handleLanguageChange, showAnalysis, 
-                  showTestValidation, currentCode, currentLanguage, handleAnalysisComplete, 
-                  handleValidationComplete, aiFeedback, testResults])}
-            </ErrorBoundary>
+                  <div>
+                    <span className="text-gray-500">Output: </span>
+                    <span className="text-gray-300">{example.output}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-xl font-medium text-white">Constraints</h2>
+              <ul className="space-y-1 text-gray-400 text-sm">
+                {mockQuestion.constraints.map((constraint, index) => (
+                  <li key={index}>{constraint}</li>
+                ))}
+              </ul>
+            </div>
+
+            <button className="flex items-center space-x-2 text-gray-400 hover:text-white transition-colors text-sm">
+              <span>Hide Code</span>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
           </div>
-          
-          {/* Right panel: AI Avatar */}
-          <div className="ai-panel md:col-span-3">
-            <ErrorBoundary onError={handleComponentError}>
-              {useMemo(() => (
+        </div>
+
+        {/* Main Code Editor Panel */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Code Editor */}
+          <div className="flex-1 bg-[#1E1E1E] overflow-hidden">
+            <div className="h-full overflow-hidden">
+              <CodeEditor
+                selectedQuestion={mockQuestion}
+                onCodeChange={setCurrentCode}
+                onLanguageChange={(lang) => {
+                  if (lang === 'javascript' || lang === 'python' || lang === 'cpp') {
+                    setCurrentLanguage(lang);
+                  }
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Bottom AI Section with Avatar and Response */}
+          <div className="bg-[#0A0C1B] border-t border-gray-800 h-[300px] flex">
+            {/* Left side: AI Response Area */}
+            <div className="flex-1 p-6 border-r border-gray-800">
+              <div className="h-full flex flex-col">
+                <div className="flex-1 bg-[#151933] rounded-md p-4 backdrop-blur-sm bg-opacity-80 overflow-y-auto">
+                  <AIFeedback feedback={feedback} isThinking={isThinking} />
+                </div>
+                
+                {/* Voice Controls */}
+                <div className="flex items-center space-x-4 mt-4">
+                  <input
+                    type="text"
+                    placeholder="Type your message..."
+                    className="flex-1 bg-[#151933] text-gray-300 rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={userMessage}
+                    onChange={(e) => setUserMessage(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+                  />
+                  {/* VoiceControlButton for speech recognition */}
+                  <VoiceControlButton 
+                    onTranscriptComplete={handleVoiceTranscriptComplete}
+                    onTranscriptChange={handleVoiceTranscript}
+                    size="md"
+                  />
+                  {/* VoiceFeedback for AI responses */}
+                  <VoiceFeedback 
+                    ref={voiceFeedbackRef}
+                    text={feedback.length > 0 ? feedback[feedback.length - 1].message : ''} 
+                    autoSpeak={autoSpeak}
+                    size="md"
+                  />
+                  <button 
+                    className="p-2.5 rounded-full bg-[#151933] hover:bg-[#1E2340] text-blue-400 hover:text-blue-300 transition-all duration-200 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
+                    aria-label="Send message"
+                    onClick={() => sendMessage()}
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right side: AI Avatar */}
+            <div className="w-[300px] relative flex items-center justify-center bg-[#151933] bg-opacity-50">
+              <div className="w-48 h-48">
                 <AIAvatar 
-                  selectedQuestion={selectedQuestion}
+                  selectedQuestion={mockQuestion}
                   currentCode={currentCode}
                   currentLanguage={currentLanguage}
                 />
-              ), [selectedQuestion, currentCode, currentLanguage])}
-            </ErrorBoundary>
+              </div>
+            </div>
           </div>
         </div>
       </div>

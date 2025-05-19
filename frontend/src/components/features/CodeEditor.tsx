@@ -12,7 +12,8 @@ interface CodeEditorProps {
 
 /**
  * CodeEditor - Component for the Monaco code editor
- * Handles language selection and code editing
+ * Handles language selection and code editing.
+ * This is the single source of truth for language selection in the application.
  */
 const CodeEditor: React.FC<CodeEditorProps> = ({ 
   selectedQuestion, 
@@ -22,7 +23,6 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   const [language, setLanguage] = useState<'javascript' | 'python' | 'cpp' | 'java'>('javascript');
   const [code, setCode] = useState<string>('// Write your code here');
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
 
   // Languages supported in the editor with their Monaco identifiers
@@ -33,75 +33,102 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     { id: 'java' as const, name: 'Java', monacoId: 'java' },
   ];
 
-  // Default code snippets for each language
+  // Default code snippets for each language with proper Two Sum templates
   const defaultCodeSnippets = {
-    javascript: '// JavaScript solution\nfunction solve(input) {\n  // Your code here\n  return result;\n}',
-    python: '# Python solution\ndef solve(input):\n    # Your code here\n    return result',
-    cpp: '// C++ solution\n#include <iostream>\n\nint solve(int input) {\n    // Your code here\n    return result;\n}',
-    java: '// Java solution\nclass Solution {\n    public int solve(int input) {\n        // Your code here\n        return result;\n    }\n}'
+    javascript: `/**
+ * @param {number[]} numbers - Array of integers
+ * @param {number} target - Target sum to find
+ * @return {number[]} - Indices of the two numbers that add up to target
+ */
+function twoSum(numbers, target) {
+    // Create a map to store number -> index
+    const numMap = new Map();
+    
+    // Iterate through the array
+    for (let i = 0; i < numbers.length; i++) {
+        const complement = target - numbers[i];
+        
+        // Check if we have seen the complement before
+        if (numMap.has(complement)) {
+            // Return the indices of the two numbers
+            return [numMap.get(complement), i];
+        }
+        
+        // Store the current number and its index
+        numMap.set(numbers[i], i);
+    }
+    
+    // No solution found (shouldn't happen per problem constraints)
+    return [];
+}`,
+    python: `def twoSum(numbers: List[int], target: int) -> List[int]:
+    # Create a dictionary to store number -> index
+    num_map = {}
+    
+    # Iterate through the array
+    for i, num in enumerate(numbers):
+        complement = target - num
+        
+        # Check if we have seen the complement before
+        if complement in num_map:
+            # Return the indices of the two numbers
+            return [num_map[complement], i]
+            
+        # Store the current number and its index
+        num_map[num] = i
+    
+    # No solution found (shouldn't happen per problem constraints)
+    return []`,
+    cpp: `class Solution {
+public:
+    vector<int> twoSum(vector<int>& numbers, int target) {
+        // Create a hash map to store number -> index
+        unordered_map<int, int> numMap;
+        
+        // Iterate through the array
+        for (int i = 0; i < numbers.size(); i++) {
+            int complement = target - numbers[i];
+            
+            // Check if we have seen the complement before
+            if (numMap.find(complement) != numMap.end()) {
+                // Return the indices of the two numbers
+                return {numMap[complement], i};
+            }
+            
+            // Store the current number and its index
+            numMap[numbers[i]] = i;
+        }
+        
+        // No solution found (shouldn't happen per problem constraints)
+        return {};
+    }
+};`,
+    java: `class Solution {
+    public int[] twoSum(int[] numbers, int target) {
+        // Create a hash map to store number -> index
+        Map<Integer, Integer> numMap = new HashMap<>();
+        
+        // Iterate through the array
+        for (int i = 0; i < numbers.length; i++) {
+            int complement = target - numbers[i];
+            
+            // Check if we have seen the complement before
+            if (numMap.containsKey(complement)) {
+                // Return the indices of the two numbers
+                return new int[] {numMap.get(complement), i};
+            }
+            
+            // Store the current number and its index
+            numMap.put(numbers[i], i);
+        }
+        
+        // No solution found (shouldn't happen per problem constraints)
+        return new int[] {};
+    }
+}`
   };
 
-  // Theme configuration
-  const editorTheme = {
-    colors: {
-      'editor.background': '#1e1e1e',
-      'editor.foreground': '#d4d4d4',
-      'editor.lineHighlightBackground': '#2c2c2c',
-      'editorLineNumber.foreground': '#858585',
-      'editor.selectionBackground': '#264f78',
-      'editor.inactiveSelectionBackground': '#3a3d41'
-    }
-  };
-
-  // Handle editor mount
-  const handleEditorDidMount: OnMount = useCallback((editor, monaco) => {
-    editorRef.current = editor;
-    setIsLoading(false);
-
-    // Define custom theme
-    monaco.editor.defineTheme('mitraTheme', {
-      base: 'vs-dark',
-      inherit: true,
-      rules: [],
-      colors: editorTheme.colors
-    });
-
-    // Set the theme
-    monaco.editor.setTheme('mitraTheme');
-
-    // Configure editor
-    editor.updateOptions({
-      minimap: { enabled: false },
-      fontSize: 14,
-      lineNumbers: 'on',
-      renderWhitespace: 'all',
-      tabSize: 2,
-      scrollBeyondLastLine: false,
-      automaticLayout: true,
-      wordWrap: 'on',
-      snippetSuggestions: 'top',
-      suggestOnTriggerCharacters: true,
-      acceptSuggestionOnEnter: 'on',
-      cursorBlinking: 'smooth',
-      cursorSmoothCaretAnimation: 'on'
-    });
-
-    // Add custom keybindings
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      // Save functionality can be added here
-      console.log('Save command triggered');
-    });
-  }, []);
-
-  // Handle code changes
-  const handleEditorChange: OnChange = useCallback((value) => {
-    if (value !== undefined) {
-      setCode(value);
-      onCodeChange?.(value);
-    }
-  }, [onCodeChange]);
-
-  // Handle language changes
+  // Language selection handler - this is the single source of truth
   const handleLanguageChange = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
     const newLanguage = event.target.value as 'javascript' | 'python' | 'cpp' | 'java';
     setLanguage(newLanguage);
@@ -114,6 +141,18 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       setCode(defaultCodeSnippets[newLanguage]);
     }
   }, [selectedQuestion, onLanguageChange]);
+
+  // Handle editor changes
+  const handleEditorChange: OnChange = useCallback((value) => {
+    setCode(value || '');
+    onCodeChange?.(value || '');
+  }, [onCodeChange]);
+
+  // Handle editor mounting
+  const handleEditorDidMount: OnMount = useCallback((editor) => {
+    editorRef.current = editor;
+    setIsLoading(false);
+  }, []);
 
   // Effect to update code when question changes
   useEffect(() => {
@@ -129,6 +168,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
           value={language}
           onChange={handleLanguageChange}
           className="bg-gray-700 text-white px-3 py-1 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          aria-label="Select programming language"
         >
           {supportedLanguages.map(lang => (
             <option key={lang.id} value={lang.id}>
@@ -160,14 +200,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
             scrollBeyondLastLine: false,
             automaticLayout: true,
           }}
-          loading={<div className="text-gray-400">Loading editor...</div>}
+          theme="vs-dark"
         />
-
-        {error && (
-          <div className="absolute bottom-0 left-0 right-0 bg-red-500 text-white px-4 py-2">
-            {error}
-          </div>
-        )}
       </div>
     </div>
   );

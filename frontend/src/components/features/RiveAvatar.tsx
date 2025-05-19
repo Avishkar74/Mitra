@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRive, Layout, Fit, Alignment } from '@rive-app/react-canvas';
-import type { RiveRef } from '@rive-app/react-canvas/dist/types/types';
+import type { AvatarEmotion, EyePosition } from '../../types/avatar';
 import './RiveAvatar.css';
 
 interface RiveAvatarProps {
-  emotion: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused';
+  emotion: AvatarEmotion;
   isSpeaking: boolean;
   width?: number;
   height?: number;
   onError?: (error: Error) => void;
+  eyePosition?: EyePosition;
 }
 
 /**
@@ -20,7 +21,8 @@ const RiveAvatar: React.FC<RiveAvatarProps> = ({
   isSpeaking,
   width = 300,
   height = 300,
-  onError
+  onError,
+  eyePosition = { x: 0, y: 0 }
 }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -28,12 +30,14 @@ const RiveAvatar: React.FC<RiveAvatarProps> = ({
   const { rive: riveInstance, RiveComponent } = useRive({
     src: '/animations/avatar.riv',
     stateMachines: ['State Machine 1'],
-    artboard: 'Avatar',
+    /* cspell:disable-next-line */
+    artboard: 'Avatar', // Required: The main animation canvas in the Rive file
     layout: new Layout({
       fit: Fit.Contain,
       alignment: Alignment.Center,
     }),
-    autoplay: true,    onLoadError: (e: Event | Error) => {
+    autoplay: true,
+    onLoadError: (e: unknown) => {
       const error = e instanceof Error ? e : new Error('Failed to load Rive animation');
       console.error('Error loading Rive animation:', error);
       setLoadError(error);
@@ -44,6 +48,7 @@ const RiveAvatar: React.FC<RiveAvatarProps> = ({
 
   const previousEmotion = useRef(emotion);
   const previousSpeaking = useRef(isSpeaking);
+  const previousEyePosition = useRef(eyePosition);
 
   useEffect(() => {
     if (!riveInstance) return;
@@ -61,7 +66,8 @@ const RiveAvatar: React.FC<RiveAvatarProps> = ({
             positive: 1,
             concerned: 2,
             surprised: 3,
-            confused: 4
+            confused: 4,
+            focused: 5
           };
           
           emotionInput.value = emotionMap[emotion];
@@ -79,13 +85,30 @@ const RiveAvatar: React.FC<RiveAvatarProps> = ({
           previousSpeaking.current = isSpeaking;
         }
       }
+
+      // Update eye position if it changed
+      if (
+        previousEyePosition.current.x !== eyePosition.x ||
+        previousEyePosition.current.y !== eyePosition.y
+      ) {
+        const eyeXInput = riveInstance.stateMachineInputs('State Machine 1')
+          .find(input => input.name === 'eyeX');
+        const eyeYInput = riveInstance.stateMachineInputs('State Machine 1')
+          .find(input => input.name === 'eyeY');
+        
+        if (eyeXInput && eyeYInput) {
+          eyeXInput.value = eyePosition.x;
+          eyeYInput.value = eyePosition.y;
+          previousEyePosition.current = eyePosition;
+        }
+      }
     } catch (error) {
       console.error('Error updating Rive animation state:', error);
       if (error instanceof Error) {
         onError?.(error);
       }
     }
-  }, [riveInstance, emotion, isSpeaking, onError]);
+  }, [riveInstance, emotion, isSpeaking, eyePosition, onError]);
 
   // Set loading state when Rive instance is ready
   useEffect(() => {
@@ -97,7 +120,7 @@ const RiveAvatar: React.FC<RiveAvatarProps> = ({
   return (
     <div 
       style={{ width, height }}
-      className="rive-avatar-container relative"
+      className={`rive-avatar-container relative ${emotion === 'focused' ? 'focused' : ''}`}
       role="img"
       data-emotion={emotion}
       data-speaking={isSpeaking}

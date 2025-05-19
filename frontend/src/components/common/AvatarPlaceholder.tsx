@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
+import type { AvatarEmotion } from '../../types/avatar';
 
 interface AvatarPlaceholderProps {
-  emotion: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused';
+  emotion: AvatarEmotion;
   isSpeaking: boolean;
 }
 
@@ -12,12 +13,13 @@ interface AvatarPlaceholderProps {
  */
 const AvatarPlaceholder: React.FC<AvatarPlaceholderProps> = React.memo(({ emotion, isSpeaking }) => {
   // Map emotions to emoji representations
-  const emotionEmojis = {
+  const emotionEmojis: Record<AvatarEmotion, string> = {
     neutral: '😐',
     positive: '😊',
     concerned: '🤔',
     surprised: '😮',
-    confused: '😕'
+    confused: '😕',
+    focused: '🤔'
   };
 
   // Add speaking indicator to emoji if speaking
