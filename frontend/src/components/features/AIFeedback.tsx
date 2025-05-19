@@ -16,14 +16,13 @@ interface AIFeedbackProps {
  * AIFeedback component - Displays AI and user messages in a conversation format
  * Memoized to prevent unnecessary re-renders
  */
-const AIFeedback = memo(({ feedback, isThinking }: AIFeedbackProps) => {
-  return (
+const AIFeedback = memo(({ feedback, isThinking }: AIFeedbackProps) => {  return (
     <div 
       className="feedback-messages space-y-3" 
       aria-live="polite"
       aria-relevant="additions"
-      role="log"
-      aria-label="Conversation history"
+      role="list"
+      aria-label="feedback messages"
     >
       {feedback.map((item, index) => (
         <div 

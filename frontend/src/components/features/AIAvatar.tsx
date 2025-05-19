@@ -52,8 +52,9 @@ const AIAvatar: React.FC<AIAvatarProps> = ({
   const [isThinking, setIsThinking] = useState<boolean>(false);
   const [questionAsked, setQuestionAsked] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState<number>(0);
-  const MAX_RETRIES = 3;
+  // Commented out the unused MAX_RETRIES, addFeedback, and clearFeedback variables/functions
+  // const [retryCount, setRetryCount] = useState<number>(0);
+  // const MAX_RETRIES = 3;
   
   // Memoize the feedback messages to prevent unnecessary re-renders
   const memoizedFeedback = useMemo(() => feedback, [feedback]);
@@ -143,15 +144,16 @@ const AIAvatar: React.FC<AIAvatarProps> = ({
     }
   }, [selectedQuestion, currentCode]);
 
-  // Add feedback message from AI
-  const addFeedback = useCallback((message: string) => {
-    setFeedback(prev => [...prev, {
-      type: 'ai', 
-      message, 
-      timestamp: Date.now(),
-      id: `msg_${Date.now()}`
-    }]);
-  }, []);
+  // Clear error message after 5 seconds
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => {
+        setError(null);
+      }, 5000);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
 
   // Add user question to feedback
   const addUserQuestion = useCallback((message: string) => {
@@ -163,15 +165,6 @@ const AIAvatar: React.FC<AIAvatarProps> = ({
     }]);
   }, []);
 
-  // Clear feedback
-  const clearFeedback = useCallback(() => {
-    setFeedback([{
-      type: 'ai',
-      message: "I'm your AI coding companion. How can I help you today?",
-      timestamp: Date.now()
-    }]);
-  }, []);
-  
   // Handle question input change
   const handleQuestionChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setQuestionAsked(e.target.value);
@@ -275,25 +268,6 @@ const AIAvatar: React.FC<AIAvatarProps> = ({
       if (interval) clearInterval(interval);
     };
   }, [selectedQuestion, simulateSpeaking, isThinking, isSpeaking]);
-
-  /**
-   * Resets error state and attempts recovery
-   */
-  const resetErrorState = useCallback(() => {
-    setError(null);
-    setRetryCount(0);
-    setEmotion('neutral');
-    
-    // Add recovery message to feedback
-    setFeedback(prev => [
-      ...prev, 
-      { 
-        type: 'ai', 
-        message: "I've reset my state. How can I help you now?", 
-        timestamp: Date.now() 
-      }
-    ]);
-  }, []);
 
   // Memoized avatar display component to prevent unnecessary re-renders
   const memoizedAvatarDisplay = useMemo(() => (

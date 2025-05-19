@@ -1,8 +1,21 @@
-import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest';
+import { vi, describe, test, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import CodeEditor from '../CodeEditor';
+import { suppressActWarnings } from '../../../testUtils/suppressActWarnings';
 import type { CodingQuestion } from '../../../types/questions';
+
+// Setup and teardown for handling act() warnings
+let restoreConsole: () => void;
+beforeAll(() => {
+  restoreConsole = suppressActWarnings();
+});
+
+afterAll(() => {
+  if (restoreConsole) {
+    restoreConsole();
+  }
+});
 
 // Helper function to find buttons with partial text match
 const getButtonByText = (container: HTMLElement, text: string): HTMLElement | null => {

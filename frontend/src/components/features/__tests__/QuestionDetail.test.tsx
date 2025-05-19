@@ -1,15 +1,27 @@
-import { describe, test, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, test, expect, beforeAll, afterAll } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import QuestionDetail from '../QuestionDetail';
+import { suppressActWarnings } from '../../../testUtils/suppressActWarnings';
 import type { CodingQuestion } from '../../../types/questions';
+
+// Setup and teardown for handling act() warnings
+let restoreConsole: () => void;
+beforeAll(() => {
+  restoreConsole = suppressActWarnings();
+});
+
+afterAll(() => {
+  if (restoreConsole) {
+    restoreConsole();
+  }
+});
 
 // Mock question data
 const mockQuestion: CodingQuestion = {
   id: 1,
   title: 'Test Question',
-  description: 'This is a detailed description of the test question',
-  difficulty: 'medium',
+  description: 'This is a detailed description of the test question',  difficulty: 'medium' as const,
   category: 'strings',
   constraints: ['Input string length <= 1000', 'Time complexity: O(n)'],
   examples: [
@@ -17,11 +29,10 @@ const mockQuestion: CodingQuestion = {
       input: 'example input', 
       output: 'example output', 
       explanation: 'This is an explanation of the example' 
-    },
-    {
+    },    {
       input: 'another input',
       output: 'another output',
-      explanation: null
+      explanation: undefined
     }
   ],
   testCases: [{ input: 'test input', output: 'test output' }],

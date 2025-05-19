@@ -37,3 +37,9 @@ export interface AIFeedback {
   suggestion?: string;
   emotion?: 'neutral' | 'positive' | 'concerned' | 'surprised' | 'confused';
 }
+
+export interface FeedbackMessage {
+  type: 'ai' | 'user';
+  message: string;
+  timestamp: number;
+}
