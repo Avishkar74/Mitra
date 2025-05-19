@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import { memo } from 'react';
 
 interface FeedbackMessage {
   type: 'ai' | 'user';
@@ -42,12 +42,12 @@ const AIFeedback = memo(({ feedback, isThinking }: AIFeedbackProps) => {
           )}
         </div>
       ))}
-      
-      {isThinking && (
+        {isThinking && (
         <div 
           className="message p-2 rounded-lg bg-blue-100 ml-2"
           role="status"
           aria-label="AI is thinking"
+          data-testid="thinking-indicator"
         >
           <div className="flex items-center space-x-1">
             <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
@@ -59,7 +59,7 @@ const AIFeedback = memo(({ feedback, isThinking }: AIFeedbackProps) => {
       )}
     </div>
   );
-}, (prevProps, nextProps) => {
+}, (prevProps: AIFeedbackProps, nextProps: AIFeedbackProps) => {
   // Custom comparison function to optimize re-renders
   // Only re-render if the feedback length changes or thinking state changes
   // This prevents re-renders when parent component renders for unrelated reasons
