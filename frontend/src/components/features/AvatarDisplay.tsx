@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import { memo } from 'react';
 import AvatarPlaceholder from '../common/AvatarPlaceholder';
 import type { CodingQuestion } from '../../types/questions';
 
@@ -45,7 +45,7 @@ const AvatarDisplay = memo(({
       )}
     </div>
   );
-}, (prevProps, nextProps) => {
+}, (prevProps: AvatarDisplayProps, nextProps: AvatarDisplayProps) => {
   // Custom comparison function for memoization
   // Only re-render if any of the displayed properties change
   if (prevProps.emotion !== nextProps.emotion || prevProps.isSpeaking !== nextProps.isSpeaking) {

@@ -1,8 +1,9 @@
-import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest';
+import { vi, describe, test, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import AIAvatar from '../AIAvatar';
 import type { FeedbackMessage, CodingQuestion } from '../../../types/questions';
+import { suppressActWarnings } from '../../../testUtils/suppressActWarnings';
 
 // Mock questions for testing
 const mockQuestion: CodingQuestion = {
@@ -20,27 +21,27 @@ const mockQuestion: CodingQuestion = {
     java: '// Java solution',
     cpp: '// C++ solution'
   }
-};
-
-const hardQuestion = { ...mockQuestion, difficulty: 'hard' as const, title: 'Hard Question' };
+};  const hardQuestion = { ...mockQuestion, difficulty: 'hard' as const, title: 'Hard Question' };
 const easyQuestion = { ...mockQuestion, difficulty: 'easy' as const, title: 'Easy Question' };
 
-// Mock AvatarDisplay and AIFeedback components
-vi.mock('../AvatarDisplay', () => ({
-  default: vi.fn(() => <div data-testid="avatar-display">Avatar Display</div>)
-}));
+// Setup and teardown for handling act() warnings
+let restoreConsole: () => void;
+beforeAll(() => {
+  restoreConsole = suppressActWarnings();
+});
 
-vi.mock('../AIFeedback', () => ({
-  default: vi.fn(({ feedback, isThinking }: { feedback: FeedbackMessage[], isThinking: boolean }) => (
-    <div>
-      {feedback?.map((msg: FeedbackMessage) => (
-        <div key={msg.id || `${msg.timestamp}-${msg.type}`} data-testid={`message-${msg.type}`}>
-          {msg.message}
-        </div>
-      ))}
-      {isThinking && <div data-testid="thinking-indicator">Thinking...</div>}
-    </div>
-  ))
+afterAll(() => {
+  if (restoreConsole) {
+    restoreConsole();
+  }
+});
+
+// We no longer need to mock these components as we want to test the real implementation
+// The actual components have proper aria roles and classes that we can test against
+vi.mock('../../../constants/mockData', () => ({
+  getDefaultFeedbackMessages: vi.fn(() => [
+    { type: 'ai', message: "I'm your AI coding companion. How can I help you today?", timestamp: Date.now() }
+  ])
 }));
 
 describe('AIAvatar Component', () => {
@@ -54,17 +55,15 @@ describe('AIAvatar Component', () => {
   afterEach(() => {
     // Clean up after each test
     vi.useRealTimers();
-  });
-  test('renders with initial message', () => {
+  });  test('renders with initial message', () => {
     render(<AIAvatar />);
     
     // Verify the initial message
     expect(screen.getByText("I'm your AI coding companion. How can I help you today?")).toBeInTheDocument();
     
-    // Check that the avatar display component is rendered
-    expect(screen.getByTestId('avatar-display')).toBeInTheDocument();
+    // Check that the avatar display component is rendered using its role
+    expect(screen.getByRole('img')).toBeInTheDocument();
   });
-
   test('displays avatar with provided props', () => {
     render(
       <AIAvatar 
@@ -74,9 +73,13 @@ describe('AIAvatar Component', () => {
       />
     );
     
-    // Check that the avatar display component is rendered
-    expect(screen.getByTestId('avatar-display')).toBeInTheDocument();
-  });  test('updates emotion based on question difficulty', () => {
+    // Check that the avatar display component is rendered using its role
+    expect(screen.getByRole('img')).toBeInTheDocument();
+    
+    // Check that the question title and language are displayed
+    expect(screen.getByText('Helping with: Test Question')).toBeInTheDocument();
+    expect(screen.getByText(/analyzing javascript code/i)).toBeInTheDocument();
+  });test('updates emotion based on question difficulty', () => {
     const { rerender } = render(<AIAvatar selectedQuestion={hardQuestion} />);
     
     // Wrap state updates in act to avoid React warnings
@@ -108,11 +111,10 @@ describe('AIAvatar Component', () => {
       const askButton = screen.getByRole('button', { name: /ask/i });
       fireEvent.click(askButton);
     });
+      // Verify user message is displayed by looking for the actual message text
+    expect(screen.getByText('How do I optimize this code?')).toBeInTheDocument();
     
-    // Verify user message is displayed by data-testid instead of text content
-    expect(screen.getByTestId('message-user')).toBeInTheDocument();
-    
-    // Check that thinking state is active using data-testid
+    // Check that thinking state is active - we can still use data-testid for this
     expect(screen.getByTestId('thinking-indicator')).toBeInTheDocument();
     
     // Fast forward to complete the AI "thinking" - wrap in act

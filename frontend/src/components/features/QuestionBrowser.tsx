@@ -151,8 +151,7 @@ const QuestionBrowser: React.FC<QuestionBrowserProps> = ({ onQuestionSelect }) =
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500 mb-2"></div>
             <p>Loading questions...</p>
           </div>
-        ) : error ? (
-          <div className="error-container p-4 bg-red-50 border border-red-200 rounded-lg text-center">
+        ) : error ? (          <div data-testid="error-container" className="error-container p-4 bg-red-50 border border-red-200 rounded-lg text-center">
             <p className="text-red-600 mb-3">{error}</p>
             <button 
               className="px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 mr-2"
@@ -168,9 +167,9 @@ const QuestionBrowser: React.FC<QuestionBrowserProps> = ({ onQuestionSelect }) =
             </button>
           </div>
         ) : filteredQuestions.length > 0 ? (
-          filteredQuestions.map(question => (
-            <div 
+          filteredQuestions.map(question => (          <div 
               key={question.id} 
+              data-testid="question-item"
               className={`question-item p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors ${selectedQuestionId === question.id ? 'border-blue-500 bg-blue-50' : ''}`}
               onClick={() => handleQuestionSelect(question)}
             >
