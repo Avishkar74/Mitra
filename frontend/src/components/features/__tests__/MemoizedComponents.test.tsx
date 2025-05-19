@@ -1,5 +1,7 @@
-import React from 'react';
+// Import Vitest testing utilities
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
 import AIFeedback from '../AIFeedback';
 import AvatarDisplay from '../AvatarDisplay';
 
@@ -29,7 +31,7 @@ const mockQuestion = {
 
 describe('Memoized Components', () => {
   describe('AIFeedback Component', () => {
-    test('renders feedback messages correctly', () => {
+    it('renders feedback messages correctly', () => {
       render(<AIFeedback feedback={mockFeedback} isThinking={false} />);
       
       expect(screen.getByText('Hello, how can I help you?')).toBeInTheDocument();
@@ -37,13 +39,13 @@ describe('Memoized Components', () => {
       expect(screen.getByText('First, understand the requirements.')).toBeInTheDocument();
     });
 
-    test('shows thinking indicator when isThinking is true', () => {
+    it('shows thinking indicator when isThinking is true', () => {
       render(<AIFeedback feedback={mockFeedback} isThinking={true} />);
       
       expect(screen.getByText('Thinking...')).toBeInTheDocument();
     });
     
-    test('maintains proper message order', () => {
+    it('maintains proper message order', () => {
       const { container } = render(<AIFeedback feedback={mockFeedback} isThinking={false} />);
       
       const messages = container.querySelectorAll('.message');
@@ -57,7 +59,7 @@ describe('Memoized Components', () => {
   });
   
   describe('AvatarDisplay Component', () => {
-    test('renders with correct emotion', () => {
+    it('renders with correct emotion', () => {
       render(
         <AvatarDisplay 
           emotion="positive"
@@ -68,14 +70,12 @@ describe('Memoized Components', () => {
         />
       );
       
-      // Since AvatarDisplay uses AvatarPlaceholder which renders an emoji,
-      // we check for the container and its accessibility attributes
       const avatarDisplay = screen.getByRole('img');
       expect(avatarDisplay).toBeInTheDocument();
       expect(avatarDisplay.getAttribute('aria-label')).toContain('positive expression');
     });
     
-    test('shows selected question when provided', () => {
+    it('shows selected question when provided', () => {
       render(
         <AvatarDisplay 
           emotion="neutral"
@@ -89,7 +89,7 @@ describe('Memoized Components', () => {
       expect(screen.getByText('Helping with: Test Question')).toBeInTheDocument();
     });
     
-    test('shows code analysis indicator when code is present', () => {
+    it('shows code analysis indicator when code is present', () => {
       render(
         <AvatarDisplay 
           emotion="neutral"
@@ -103,7 +103,7 @@ describe('Memoized Components', () => {
       expect(screen.getByText('Analyzing javascript code')).toBeInTheDocument();
     });
     
-    test('shows speaking state correctly', () => {
+    it('shows speaking state correctly', () => {
       render(
         <AvatarDisplay 
           emotion="neutral"
